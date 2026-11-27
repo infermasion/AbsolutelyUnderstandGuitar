@@ -1,0 +1,16 @@
+# Third-party reference documents (keep local, do not distribute)
+*.pdf
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Python / Test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tmp/
+*.log

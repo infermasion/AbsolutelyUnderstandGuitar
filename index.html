@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AUG Studio — Absolutely Understand Guitar Interactive Companion</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <script defer src="js/theory-data.js"></script>
+  <script defer src="js/audio-engine.js"></script>
+  <script defer src="js/lessons-data.js"></script>
+  <script defer src="js/diagrams-lab.js"></script>
+  <script defer src="js/exercises-gym.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="sidebarToggleBtn" class="icon-btn mobile-only" title="Toggle 32-Week Syllabus" aria-label="Toggle Syllabus">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand" id="brandHomeBtn" role="button" tabindex="0">
+          <div class="brand-mark">
+            <span class="rainbow-bar"></span>
+            <svg class="brand-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14.5 3.5a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8l-2.3 2.3a4 4 0 0 1-4.8.6L8.2 17.6a3 3 0 1 1-3.8-3.8l5.2-5.2a4 4 0 0 1 .6-4.8Z"/>
+              <circle cx="7" cy="17" r="1"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">AUG Studio</span>
+            <span class="brand-sub">Scotty West Method</span>
+          </div>
+        </div>
+
+        <nav class="primary-nav" aria-label="Main Sections">
+          <button class="nav-tab active" data-tab="lessons">
+            <svg class="nav-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span>Lessons</span>
+            <span class="nav-pill" id="navWeekBadge">Wk 1</span>
+          </button>
+          <button class="nav-tab" data-tab="exercises">
+            <svg class="nav-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+            <span>Exercises Gym</span>
+          </button>
+          <button class="nav-tab" data-tab="diagrams">
+            <svg class="nav-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+            <span>Diagrams Lab</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Persistent Quick-Access Diagram Dock -->
+        <div class="quick-dock" aria-label="Quick Access Diagrams">
+          <button class="dock-btn" data-quick-tool="slide-rule" title="Open Scotty's Music Slide Rule">Slide Rule</button>
+          <button class="dock-btn" data-quick-tool="modes" title="Open 12 Mode Charts (Ionian–Locrian)">Mode Charts</button>
+          <button class="dock-btn" data-quick-tool="fretboard" title="Open Color-Coded Fretboard & Scales">Fretboard</button>
+          <button class="dock-btn" data-quick-tool="chords" title="Open CAGED, Triads & 38 Chords">Chords</button>
+          <button class="dock-btn" data-quick-tool="circle" title="Open Circle of 4ths/5ths & Keys">Circle 5ths</button>
+          <button class="dock-btn" data-quick-tool="rhythm" title="Open Rhythm, Notation & Bail Strumming">Notation</button>
+        </div>
+
+        <!-- Right-Handed / Left-Handed Toggle -->
+        <button id="handednessToggle" class="handed-btn" title="Switch Right-Handed / Left-Handed Fretboard">
+          <span class="handed-dot"></span>
+          <span id="handednessLabel">Right-Handed</span>
+        </button>
+
+        <!-- Overall Progress -->
+        <div class="progress-chip" title="Course Progress & Practice Time">
+          <div class="progress-ring-wrap">
+            <svg class="progress-ring" viewBox="0 0 36 36">
+              <circle class="ring-bg" cx="18" cy="18" r="15.5"></circle>
+              <circle class="ring-fill" id="headerProgressCircle" cx="18" cy="18" r="15.5" stroke-dasharray="97.4" stroke-dashoffset="97.4"></circle>
+            </svg>
+            <span class="ring-pct" id="headerProgressPct">0%</span>
+          </div>
+          <div class="progress-meta">
+            <strong id="headerProgressCount">0 / 32</strong>
+            <span id="headerPracticeMins">0m practiced</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN BODY -->
+    <div class="app-body">
+      <!-- 32-WEEK SYLLABUS SIDEBAR -->
+      <aside class="sidebar" id="syllabusSidebar">
+        <div class="sidebar-head">
+          <div class="sidebar-title-row">
+            <h2>32-Week Course</h2>
+            <span class="badge-muted">1 Lesson / Week</span>
+          </div>
+          <div class="search-box">
+            <input type="search" id="lessonSearchInput" placeholder="Search lessons, chords, modes..." aria-label="Search lessons" />
+          </div>
+          <div class="rainbow-legend-mini" title="Scotty's Rainbow Color System: 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Blue, 6=Indigo, 7=Violet">
+            <span class="r-dot deg-1">1</span>
+            <span class="r-dot deg-2">2</span>
+            <span class="r-dot deg-3">3</span>
+            <span class="r-dot deg-4">4</span>
+            <span class="r-dot deg-5">5</span>
+            <span class="r-dot deg-6">6</span>
+            <span class="r-dot deg-7">7</span>
+            <span class="legend-cap">Degree Colors</span>
+          </div>
+        </div>
+        <div class="syllabus-list" id="syllabusList"></div>
+      </aside>
+
+      <!-- MAIN WORKSPACE -->
+      <main class="workspace" id="mainWorkspace">
+        <!-- TAB 1: WEEKLY LESSONS -->
+        <section class="tab-panel active" id="tab-lessons">
+          <div id="lessonViewContainer"></div>
+        </section>
+
+        <!-- TAB 2: EXERCISES GYM -->
+        <section class="tab-panel" id="tab-exercises">
+          <div id="exercisesViewContainer"></div>
+        </section>
+
+        <!-- TAB 3: FULL DIAGRAMS LAB -->
+        <section class="tab-panel" id="tab-diagrams">
+          <div id="diagramsFullContainer"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- QUICK-ACCESS SLIDE-OVER DRAWER (Available from any Week or Exercise!) -->
+    <div class="drawer-backdrop" id="quickDrawerBackdrop"></div>
+    <aside class="quick-drawer" id="quickDrawer" aria-hidden="true">
+      <div class="drawer-header">
+        <div class="drawer-tabs" id="drawerToolTabs">
+          <button class="d-tab active" data-tool="slide-rule">Slide Rule</button>
+          <button class="d-tab" data-tool="modes">Mode Charts</button>
+          <button class="d-tab" data-tool="fretboard">Rainbow Fretboard</button>
+          <button class="d-tab" data-tool="chords">Chords &amp; Triads</button>
+          <button class="d-tab" data-tool="circle">Circle of 4ths/5ths</button>
+          <button class="d-tab" data-tool="rhythm">Rhythm &amp; Notation</button>
+        </div>
+        <div class="drawer-actions">
+          <button class="btn-ghost btn-sm" id="drawerExpandBtn" title="Open in Full Diagrams Lab">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            Full View
+          </button>
+          <button class="icon-btn" id="drawerCloseBtn" title="Close Quick Reference" aria-label="Close">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-body" id="quickDrawerBody"></div>
+    </aside>
+
+    <!-- PERSISTENT BOTTOM DRUM MACHINE, METRONOME & MODE JAM BAR -->
+    <footer class="transport-bar" id="transportBar">
+      <div class="transport-section transport-main">
+        <button id="drumPlayBtn" class="play-btn" title="Start / Stop Drum Machine & Metronome">
+          <span id="drumPlayIcon"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+          <span id="drumPlayText">Drums</span>
+        </button>
+
+        <div class="beat-leds" id="beatLeds" aria-label="Beat Indicator">
+          <span class="led active-1">1</span>
+          <span class="led">2</span>
+          <span class="led">3</span>
+          <span class="led">4</span>
+        </div>
+
+        <div class="bpm-control">
+          <button class="step-btn" id="bpmDownBtn" title="-5 BPM">−5</button>
+          <button class="step-btn" id="bpmStepDown" title="-1 BPM">−</button>
+          <div class="bpm-readout">
+            <span id="bpmValue">90</span>
+            <small>BPM</small>
+          </div>
+          <button class="step-btn" id="bpmStepUp" title="+1 BPM">+</button>
+          <button class="step-btn" id="bpmUpBtn" title="+5 BPM">+5</button>
+          <input type="range" id="bpmSlider" min="40" max="220" value="90" aria-label="Tempo BPM" />
+          <button class="tap-btn" id="tapTempoBtn" title="Click repeatedly to set tempo">Tap</button>
+        </div>
+      </div>
+
+      <div class="transport-section transport-groove">
+        <label class="ctrl-label">
+          <span>Groove</span>
+          <select id="grooveSelect">
+            <option value="rock">Rock Beat (4/4)</option>
+            <option value="shuffle">Blues Shuffle (12/8)</option>
+            <option value="funk">Funk Groove (16ths)</option>
+            <option value="waltz">Waltz (3/4)</option>
+            <option value="click">Metronome Click</option>
+          </select>
+        </label>
+
+        <label class="ctrl-label">
+          <span>Jam Track</span>
+          <select id="jamTrackSelect">
+            <option value="off">Drums Only</option>
+            <option value="prog1">Prog 1: I – IV (Ionian → Lydian)</option>
+            <option value="prog2">Prog 2: I – V (Ionian → Mixolydian)</option>
+            <option value="prog3">Prog 3: I – vi (Ionian → Aeolian)</option>
+            <option value="prog4">Prog 4: vi – ii (Aeolian → Dorian)</option>
+            <option value="prog5">Prog 5: 12-Bar Blues Shuffle</option>
+          </select>
+        </label>
+
+        <label class="ctrl-label">
+          <span>Key</span>
+          <select id="jamKeySelect">
+            <option value="A" selected>A</option>
+            <option value="C">C</option>
+            <option value="G">G</option>
+            <option value="D">D</option>
+            <option value="E">E</option>
+            <option value="F">F</option>
+            <option value="Bb">Bb</option>
+            <option value="Eb">Eb</option>
+          </select>
+        </label>
+
+        <div class="live-chord-pill" id="liveJamChordPill" title="Currently playing jam chord">
+          <span class="chord-dot"></span>
+          <span id="liveJamChordLabel">Ready</span>
+        </div>
+      </div>
+
+      <div class="transport-section transport-right">
+        <label class="vol-control" title="Master Volume">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-secondary);"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          <input type="range" id="masterVolSlider" min="0" max="100" value="75" />
+        </label>
+        <div class="session-timer" id="sessionTimerBox" title="Practice Session Timer">
+          <span id="sessionTimerDisplay">00:00</span>
+          <button id="sessionTimerBtn" class="btn-chip">Start Log</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
