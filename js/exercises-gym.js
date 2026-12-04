@@ -7,6 +7,7 @@
     scaleStage: 'chromatic', // chromatic | boxes | horizontal | iq
     chromMode: 'diagonal', // diagonal | stationary
     chromStartFret: 5,
+    boxScaleId: 'major',
     boxMode: 'boxes', // boxes (1 Key all 12) | inposition (1 Fret Pos rotating keys)
     boxKey: 'C',
     boxNum: 3,
@@ -22,6 +23,7 @@
     pacerSubdiv: 1, // 1 = quarter, 2 = eighth
     pacerTimer: null,
     // Fretboard IQ Challenge
+    iqScaleId: 'major',
     iqBoxNum: 3,
     iqKey: 'C',
     iqTargetDeg: null, // { label, name, expectedKeys: [] }
@@ -36,6 +38,7 @@
     mjModeId: 'major',
     mjLabel: 'degrees',
     morphTonic: 'A',
+    morphFamily: 'diatonic', // diatonic | minor | melodic
     morphAnchorFret: 4,
     morphFromId: 'major',
     morphToId: 'mixolydian',
@@ -129,7 +132,7 @@
   function render(container) {
     if (!container) return;
     const tabs = [
-      { id: 'scales',    ico: 'neck',     label: 'Chromatic &amp; Major Lab' },
+      { id: 'scales',    ico: 'neck',     label: 'Chromatic &amp; All Scales' },
       { id: 'modes_gym', ico: 'grid',     label: 'Mode &amp; Jam Trainer' },
       { id: 'warmup',    ico: 'sliders',  label: 'Warm-Up &amp; Spider' },
       { id: 'switcher',  ico: 'clock',    label: '1-Min Chord Switcher' },
@@ -246,12 +249,24 @@
     return svg;
   }
 
+  function buildScaleGroupOptions(selectedId, excludeChromatic = false) {
+    const T = AUG.theory;
+    const groups = [
+      { label: 'Core, Minor, Pentatonic & Blues (pp. 29, 49)', list: T.MUST_KNOW_SCALES.filter(s => !excludeChromatic || s.id !== 'chromatic') },
+      { label: '7 Melodic Minor Modes (p. 40)', list: T.MELODIC_MINOR_MODES },
+      { label: 'Exotic & World Scales (p. 41)', list: T.EXOTIC_SCALES }
+    ];
+    return groups.map(g =>
+      `<optgroup label="${g.label}">${g.list.map(s => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${s.name} (${s.roman})</option>`).join('')}</optgroup>`
+    ).join('');
+  }
+
   function renderScalesLab(stage) {
     const T = AUG.theory;
     const subNav = `
       <div class="sequence-pill-bar" style="margin-bottom:14px;">
         <button class="gym-tab ${gymState.scaleStage === 'chromatic' ? 'active' : ''}" data-scale-stage="chromatic">1. Chromatic "Dumb Machine" (p. 7)</button>
-        <button class="gym-tab ${gymState.scaleStage === 'boxes' ? 'active' : ''}" data-scale-stage="boxes">2. Major Scale 12 Boxes &amp; Sequences</button>
+        <button class="gym-tab ${gymState.scaleStage === 'boxes' ? 'active' : ''}" data-scale-stage="boxes">2. All Scales: 12 Boxes &amp; Sequences</button>
         <button class="gym-tab ${gymState.scaleStage === 'horizontal' ? 'active' : ''}" data-scale-stage="horizontal">3. Single-String W-W-H &amp; Octaves</button>
         <button class="gym-tab ${gymState.scaleStage === 'iq' ? 'active' : ''}" data-scale-stage="iq">4. Fretboard IQ Challenge</button>
       </div>
@@ -360,22 +375,22 @@
       };
     } else if (gymState.scaleStage === 'boxes') {
       const effectiveBoxNum = gymState.boxMode === 'inposition'
-        ? T.findBoxNumAtFret('major', gymState.boxKey, gymState.boxAnchorFret, false)
+        ? T.findBoxNumAtFret(gymState.boxScaleId, gymState.boxKey, gymState.boxAnchorFret, false)
         : gymState.boxNum;
-      const chart = T.buildModeBoxChart('major', gymState.boxKey, effectiveBoxNum, false);
+      const chart = T.buildModeBoxChart(gymState.boxScaleId, gymState.boxKey, effectiveBoxNum, false);
       const seq = T.buildBoxSequence(chart, gymState.boxPattern);
       const curDot = gymState.pacerStepIdx >= 0 ? seq[gymState.pacerStepIdx % seq.length] : null;
       const activeKey = curDot ? `${curDot.strIdx}-${curDot.row}` : null;
 
       const seqLabels = {
         stepwise: 'Stepwise (Up & Down)',
-        triad: 'Primary-Color Triads (1-3-5)',
-        thirds: 'Broken 3rds (1-3, 2-4, 3-5...)',
+        triad: 'Primary-Color Arpeggio (1-3-5 / 1-b3-5)',
+        thirds: 'Broken 3rds / Skips',
         groups4: 'Melodic Groups of 4',
-        pendulum: 'Root Pivot Pendulum (1-2-1-3...)'
+        pendulum: 'Root Pivot Pendulum (1-x-1-y...)'
       };
 
-      const boxChoices = Array.from({ length: 12 }, (_, i) => T.buildModeBoxChart('major', gymState.boxKey, i + 1, false))
+      const boxChoices = Array.from({ length: 12 }, (_, i) => T.buildModeBoxChart(gymState.boxScaleId, gymState.boxKey, i + 1, false))
         .filter(c => gymState.boxFilter === 'all' || String(c.shiftCount) === gymState.boxFilter);
 
       body = `
@@ -383,7 +398,7 @@
           <div class="card card-elevated">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">
               <div>
-                <h3 style="margin:0 0 3px;">${AUG.icon('grid', 16)} ${gymState.boxKey} Major · Box ${chart.boxNum}</h3>
+                <h3 style="margin:0 0 3px;">${AUG.icon('grid', 16)} ${gymState.boxKey} ${chart.mode.name} · Box ${chart.boxNum}</h3>
                 <span class="mode-fret-span">Frets ${chart.startFret}–${chart.endFret} · ${chart.shiftTag}</span>
               </div>
               <span class="shift-pill shift-${chart.shiftCount}">${chart.shiftCount === 0 ? '0 Shifts Core' : chart.shiftCount + ' Shift(s)'}</span>
@@ -402,13 +417,22 @@
 
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
               <button class="btn-primary btn-sm" id="majPacerBtn">${gymState.pacerRunning ? `${AUG.icon('stop', 13)} Stop Pacer` : `${AUG.icon('play', 13)} Follow Live Pacer`}</button>
-              <button class="btn-secondary btn-sm" id="majHearTriadBtn">${AUG.icon('chord', 13)} Hear 1-3-5 Triad</button>
-              <button class="btn-ghost btn-sm" id="majNextBoxBtn">Next Box ${AUG.icon('arrowRight', 13)}</button>
+              <button class="btn-secondary btn-sm" id="majHearTriadBtn">${AUG.icon('chord', 13)} Hear Embedded Triad</button>
+              <button class="btn-ghost btn-sm" id="majNextBoxBtn">${gymState.boxMode === 'inposition' ? 'Next Key' : 'Next Box'} ${AUG.icon('arrowRight', 13)}</button>
             </div>
           </div>
 
           <div class="card card-elevated">
-            <h3 style="margin:0 0 10px;">${AUG.icon('sliders', 16)} Configure Fretboard Training Way</h3>
+            <h3 style="margin:0 0 10px;">${AUG.icon('sliders', 16)} Configure Scale, Key &amp; Training Way</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <label class="ctrl-label"><span>Scale (All 42 AUG Scales)</span>
+                <select id="mbScaleSel">${buildScaleGroupOptions(gymState.boxScaleId, true)}</select>
+              </label>
+              <label class="ctrl-label"><span>Key</span>
+                <select id="mbTrainKey">${T.CIRCLE_OF_FIFTHS.map(c => `<option value="${c.key}" ${gymState.boxKey === c.key ? 'selected' : ''}>${c.key}</option>`).join('')}</select>
+              </label>
+            </div>
+
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
               <label class="ctrl-label"><span>Training Approach</span>
                 <select id="mbModeSel">
@@ -416,12 +440,6 @@
                   <option value="inposition" ${gymState.boxMode === 'inposition' ? 'selected' : ''}>1 Fret Zone, Switch Keys (In-Position Agility)</option>
                 </select>
               </label>
-              <label class="ctrl-label"><span>Key</span>
-                <select id="mbTrainKey">${T.CIRCLE_OF_FIFTHS.map(c => `<option value="${c.key}" ${gymState.boxKey === c.key ? 'selected' : ''}>${c.key} Major</option>`).join('')}</select>
-              </label>
-            </div>
-
-            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
               ${gymState.boxMode === 'boxes' ? `
                 <label class="ctrl-label"><span>Box #</span>
                   <select id="mbTrainBox">
@@ -431,7 +449,7 @@
                 <label class="ctrl-label"><span>Shift Level</span>
                   <select id="mbFilterLvl">
                     <option value="all" ${gymState.boxFilter === 'all' ? 'selected' : ''}>All 12 Boxes</option>
-                    <option value="0" ${gymState.boxFilter === '0' ? 'selected' : ''}>Level 1: 0 Shifts (Boxes 3 &amp; 10)</option>
+                    <option value="0" ${gymState.boxFilter === '0' ? 'selected' : ''}>Level 1: 0 Shifts (No Index Reach)</option>
                     <option value="1" ${gymState.boxFilter === '1' ? 'selected' : ''}>Level 2: 1 Shift Only</option>
                     <option value="2" ${gymState.boxFilter === '2' ? 'selected' : ''}>Level 3: 2 Shifts</option>
                   </select>
@@ -462,10 +480,10 @@
             </div>
 
             <div style="padding:12px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary);">
-              <strong style="color:var(--accent-bright);display:block;margin-bottom:4px;">Scotty’s Drill Blueprint:</strong>
+              <strong style="color:var(--accent-bright);display:block;margin-bottom:4px;">Formula &amp; Scotty’s Drill Blueprint (${chart.mode.labels.join(' – ')}):</strong>
               ${gymState.boxMode === 'boxes'
-                ? 'Start with <strong>0-Shift Boxes 3 &amp; 10</strong> using <em>Root Pendulum</em> and <em>Primary-Color Triads</em> so your ear locks Red (1), Yellow (3), and Blue (5) before moving to 1-Shift shapes.'
-                : `You are locked to <strong>Frets ${gymState.boxAnchorFret}–${gymState.boxAnchorFret + 4}</strong>! Switch Key above (e.g. G -&gt; C -&gt; D) and watch Box numbers shift automatically (currently <strong>Box ${chart.boxNum}</strong>) without sliding your hand.`}
+                ? 'Start with <strong>0-Shift core boxes</strong> using <em>Root Pendulum</em> and <em>Primary-Color Arpeggio</em> so your ear locks Red (1), Yellow (3/b3), and Blue (5/b5), then move through all 12 positions.'
+                : `You are locked to <strong>Frets ${gymState.boxAnchorFret}–${gymState.boxAnchorFret + 4}</strong>! Switch Scale or Key above and watch Box numbers update automatically (currently <strong>Box ${chart.boxNum}</strong>) without sliding your hand.`}
             </div>
           </div>
         </div>
@@ -476,6 +494,7 @@
           const el = stage.querySelector(sel);
           if (el) el.addEventListener('change', e => { stopAllPacers(); gymState[key] = cast ? cast(e.target.value) : e.target.value; renderScalesLab(stage); });
         };
+        bindSel('#mbScaleSel', 'boxScaleId');
         bindSel('#mbModeSel', 'boxMode');
         bindSel('#mbTrainKey', 'boxKey');
         bindSel('#mbTrainBox', 'boxNum', Number);
@@ -538,8 +557,8 @@
               <label class="ctrl-label"><span>Key</span>
                 <select id="hzKeySel">${T.CIRCLE_OF_FIFTHS.map(c => `<option value="${c.key}" ${gymState.horizKey === c.key ? 'selected' : ''}>${c.key}</option>`).join('')}</select>
               </label>
-              <label class="ctrl-label"><span>Mode</span>
-                <select id="hzModeSel">${T.DIATONIC_MODES.map(m => `<option value="${m.id}" ${gymState.horizMode === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select>
+              <label class="ctrl-label"><span>Scale / Mode</span>
+                <select id="hzModeSel">${buildScaleGroupOptions(gymState.horizMode, false)}</select>
               </label>
               <label class="ctrl-label"><span>String</span>
                 <select id="hzStrSel">${[6,5,4,3,2,1].map(sn => { const so = T.STRINGS.find(x => x.num === sn); return `<option value="${sn}" ${gymState.horizString === sn ? 'selected' : ''}>String ${sn} (${so.name})</option>`; }).join('')}</select>
@@ -595,8 +614,8 @@
         });
       };
     } else {
-      // Stage 4: Fretboard IQ Challenge (Masked Dots)
-      const chart = T.buildModeBoxChart('major', gymState.iqKey, gymState.iqBoxNum, false);
+      // Stage 4: Fretboard IQ Challenge (Masked Dots — All Scales)
+      const chart = T.buildModeBoxChart(gymState.iqScaleId, gymState.iqKey, gymState.iqBoxNum, false);
       if (!gymState.iqTargetDeg) pickFretboardIQTarget(chart);
       const t = gymState.iqTargetDeg;
       const doneAll = gymState.iqFoundKeys.size >= t.expectedKeys.length;
@@ -610,16 +629,19 @@
 
         <div class="grid-2">
           <div class="card card-elevated" style="text-align:center;" id="iqSvgHost">
-            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${gymState.iqKey} Major · Box ${gymState.iqBoxNum} (Frets ${chart.startFret}–${chart.endFret})</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${gymState.iqKey} ${chart.mode.name} · Box ${gymState.iqBoxNum} (Frets ${chart.startFret}–${chart.endFret})</div>
             ${AUG.diagrams.renderModeBoxSvg(chart, 'color', false, { selectable: true, targetDotKeys: gymState.iqFoundKeys, maxWidth: '260px' })}
           </div>
           <div class="card card-elevated">
             <h3>${AUG.icon('target', 16)} Blind Rainbow Comprehension</h3>
-            <p style="font-size:13px;color:var(--text-secondary);">In Lesson 15, Scotty warns against needing text labels to see harmony. Use the <strong>Rainbow Color &amp; Box Geometry</strong> to click every instance of the requested interval!</p>
+            <p style="font-size:13px;color:var(--text-secondary);">Test your neck vision across any scale family! Use <strong>Rainbow Color &amp; Interval Geometry</strong> without text labels to click every instance of the requested interval.</p>
             <div style="padding:12px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);font-weight:700;color:var(--accent-bright);margin:12px 0;">${gymState.iqMsg}</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+              <label class="ctrl-label"><span>Scale</span>
+                <select id="iqScaleSel">${buildScaleGroupOptions(gymState.iqScaleId, true)}</select>
+              </label>
               <label class="ctrl-label"><span>Key</span>
-                <select id="iqKeySel">${['C', 'G', 'D', 'A', 'F'].map(k => `<option value="${k}" ${gymState.iqKey === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+                <select id="iqKeySel">${['C', 'G', 'D', 'A', 'E', 'F'].map(k => `<option value="${k}" ${gymState.iqKey === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
               </label>
               <label class="ctrl-label"><span>Box #</span>
                 <select id="iqBoxSel">${[1, 3, 5, 8, 10].map(b => `<option value="${b}" ${gymState.iqBoxNum === b ? 'selected' : ''}>Box ${b}</option>`).join('')}</select>
@@ -632,10 +654,11 @@
 
       postBind = () => {
         const resetTarget = () => {
-          const ch = T.buildModeBoxChart('major', gymState.iqKey, gymState.iqBoxNum, false);
+          const ch = T.buildModeBoxChart(gymState.iqScaleId, gymState.iqKey, gymState.iqBoxNum, false);
           pickFretboardIQTarget(ch);
           renderScalesLab(stage);
         };
+        stage.querySelector('#iqScaleSel').addEventListener('change', e => { gymState.iqScaleId = e.target.value; resetTarget(); });
         stage.querySelector('#iqKeySel').addEventListener('change', e => { gymState.iqKey = e.target.value; resetTarget(); });
         stage.querySelector('#iqBoxSel').addEventListener('change', e => { gymState.iqBoxNum = Number(e.target.value); resetTarget(); });
         stage.querySelector('#iqNextBtn').addEventListener('click', resetTarget);
@@ -673,14 +696,20 @@
   }
 
   function pickFretboardIQTarget(chart) {
-    const targets = [
-      { label: '1', name: 'Red Tonic Root (1)' },
-      { label: '3', name: 'Yellow Major 3rd (3)' },
-      { label: '5', name: 'Blue Perfect 5th (5)' },
-      { label: '7', name: 'Violet Major 7th (7)' }
-    ];
-    const chosen = targets[Math.floor(Math.random() * targets.length)];
-    const expectedKeys = chart.dotsByString.flat().filter(d => d.degLabel === chosen.label).map(d => `${d.strIdx}-${d.row}`);
+    const flatDots = chart.dotsByString.flat();
+    const availLabels = Array.from(new Set(flatDots.map(d => d.degLabel)));
+    const labelNameMap = {
+      '1': 'Red Root (1)', 'b2': 'Orange Flat 2nd (b2)', '2': 'Orange 2nd (2)',
+      'b3': 'Yellow Minor 3rd (b3)', '3': 'Yellow Major 3rd (3)', '4': 'Green 4th (4)',
+      '#4': 'Blue Sharp 4th (#4)', 'b5': 'Blue Flat 5th / Blue Note (b5)', '5': 'Blue Perfect 5th (5)',
+      'b6': 'Indigo Flat 6th (b6)', '6': 'Indigo 6th (6)', 'b7': 'Violet Flat 7th (b7)', '7': 'Violet Major 7th (7)'
+    };
+    const candidates = availLabels.filter(l => l && l !== '?').map(l => ({
+      label: l,
+      name: labelNameMap[l] || `Degree ${l}`
+    }));
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)] || { label: '1', name: 'Red Root (1)' };
+    const expectedKeys = flatDots.filter(d => d.degLabel === chosen.label).map(d => `${d.strIdx}-${d.row}`);
     gymState.iqTargetDeg = { ...chosen, expectedKeys, prompt: `Find ALL ${expectedKeys.length}x ${chosen.name}` };
     gymState.iqFoundKeys = new Set();
     gymState.iqMsg = `Click all ${expectedKeys.length} dots matching ${chosen.name}.`;
@@ -780,7 +809,12 @@
         });
       };
     } else if (gymState.modeDrill === 'morph') {
-      const brightToDark = ['lydian', 'major', 'mixolydian', 'dorian', 'aeolian', 'phrygian', 'locrian'];
+      const morphPools = {
+        diatonic: ['lydian', 'major', 'mixolydian', 'dorian', 'aeolian', 'phrygian', 'locrian'],
+        minor: ['minor_pentatonic', 'blues_std', 'aeolian', 'dorian', 'harmonic_minor', 'melodic_minor'],
+        melodic: ['mm1', 'mm2', 'mm3', 'mm4', 'mm5', 'mm6', 'mm7']
+      };
+      const activePool = morphPools[gymState.morphFamily] || morphPools.diatonic;
       const cmp = T.getParallelMorphComparison(gymState.morphFromId, gymState.morphToId, gymState.morphTonic, gymState.morphAnchorFret);
 
       body = `
@@ -788,24 +822,30 @@
           <div class="card card-elevated" style="text-align:center;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
               <strong>${gymState.morphTonic} ${cmp.chartTo.mode.name} (vs ${cmp.chartFrom.mode.name})</strong>
-              <span class="morph-delta-badge">${cmp.changedDegrees.length ? `${cmp.changedDegrees.length} Degree Changed` : 'Identical (Compare Diff Mode)'}</span>
+              <span class="morph-delta-badge">${cmp.changedDegrees.length ? `${cmp.changedDegrees.length} Note Diff` : 'Identical'}</span>
             </div>
             <div id="morphSvgHost">
               ${AUG.diagrams.renderModeBoxSvg(cmp.chartTo, 'degrees', true, { changedKeys: cmp.changedKeys, ghostDots: cmp.ghostDots, maxWidth: '250px' })}
             </div>
             <div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">
-              Dashed hollow ring = previous ${cmp.chartFrom.mode.name} note · Cyan ring = shifted ${cmp.chartTo.mode.name} fret
+              Dashed hollow ring = previous ${cmp.chartFrom.mode.name} note · Cyan ring = new/shifted ${cmp.chartTo.mode.name} fret
             </div>
           </div>
 
           <div class="card card-elevated">
-            <h3>${AUG.icon('sliders', 16)} Parallel 1-Note Morph Over ${gymState.morphTonic} Drone</h3>
-            <p style="font-size:12.5px;color:var(--text-secondary);">Step from <strong>Brightest (#4 Lydian)</strong> to <strong>Darkest (b5 Locrian)</strong> holding the SAME Tonic and fret zone (<code>Frets ${cmp.chartTo.startFret}–${cmp.chartTo.endFret}</code>). Only ONE or TWO notes move by 1 fret!</p>
+            <h3>${AUG.icon('sliders', 16)} Parallel Scale &amp; Mode Morph Over ${gymState.morphTonic} Drone</h3>
+            <p style="font-size:12.5px;color:var(--text-secondary);">Compare ANY two parallel scales or modes holding the SAME Tonic and fret zone (<code>Frets ${cmp.chartTo.startFret}–${cmp.chartTo.endFret}</code>)—e.g. <strong>Minor Pentatonic -&gt; Blues</strong>, <strong>Natural -&gt; Harmonic Minor</strong>, or <strong>7 Diatonic/Melodic Minor Modes</strong>.</p>
 
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;">
-              ${brightToDark.map(id => {
-                const m = T.DIATONIC_MODES.find(x => x.id === id);
-                return `<button class="key-btn ${gymState.morphToId === id ? 'active' : ''}" data-morph-to="${id}">${m.name}</button>`;
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+              <button class="gym-tab ${gymState.morphFamily === 'diatonic' ? 'active' : ''}" data-mfam="diatonic">Diatonic Modes</button>
+              <button class="gym-tab ${gymState.morphFamily === 'minor' ? 'active' : ''}" data-mfam="minor">Minor / Pent / Blues Family</button>
+              <button class="gym-tab ${gymState.morphFamily === 'melodic' ? 'active' : ''}" data-mfam="melodic">Melodic Minor Modes</button>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px;">
+              ${activePool.map(id => {
+                const m = T.ALL_SCALES.find(x => x.id === id) || T.DIATONIC_MODES.find(x => x.id === id);
+                return `<button class="key-btn ${gymState.morphToId === id ? 'active' : ''}" data-morph-to="${id}">${m ? m.name : id}</button>`;
               }).join('')}
             </div>
 
@@ -814,7 +854,7 @@
                 <select id="mpTonicSel">${['A', 'G', 'C', 'D', 'E'].map(k => `<option value="${k}" ${gymState.morphTonic === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
               </label>
               <label class="ctrl-label"><span>Compare Against</span>
-                <select id="mpFromSel">${brightToDark.map(id => { const m = T.DIATONIC_MODES.find(x => x.id === id); return `<option value="${id}" ${gymState.morphFromId === id ? 'selected' : ''}>${m.name}</option>`; }).join('')}</select>
+                <select id="mpFromSel">${buildScaleGroupOptions(gymState.morphFromId, true)}</select>
               </label>
               <label class="ctrl-label"><span>Fret Zone</span>
                 <select id="mpFretSel">${[1, 3, 4, 5, 7].map(f => `<option value="${f}" ${gymState.morphAnchorFret === f ? 'selected' : ''}>Fr ${f}–${f+4}</option>`).join('')}</select>
@@ -824,11 +864,11 @@
             <div style="padding:11px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);margin-bottom:12px;font-size:12.5px;">
               ${cmp.changedDegrees.length
                 ? cmp.changedDegrees.map(cd => `<div><strong>${cd.from} -&gt; ${cd.to}</strong> <span style="color:var(--info);">(${cd.dir})</span></div>`).join('')
-                : '<span style="color:var(--text-muted);">Pick a different "Target" mode button above to see the 1-fret morph!</span>'}
+                : '<span style="color:var(--text-muted);">Pick a different target button above to visualize the exact interval changes!</span>'}
             </div>
 
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button class="btn-primary btn-sm" id="mpHearBtn">${AUG.icon('volume', 13)} Play ${gymState.morphTonic} Drone + Morph Scale</button>
+              <button class="btn-primary btn-sm" id="mpHearBtn">${AUG.icon('volume', 13)} Play ${gymState.morphTonic} Drone + Scale</button>
               <button class="btn-secondary btn-sm" id="mpStopDroneBtn">${AUG.icon('stop', 13)} Stop Drone</button>
             </div>
           </div>
@@ -836,6 +876,13 @@
       `;
 
       postBind = () => {
+        stage.querySelectorAll('[data-mfam]').forEach(b => b.addEventListener('click', () => {
+          gymState.morphFamily = b.dataset.mfam;
+          if (gymState.morphFamily === 'minor') { gymState.morphFromId = 'minor_pentatonic'; gymState.morphToId = 'blues_std'; }
+          else if (gymState.morphFamily === 'melodic') { gymState.morphFromId = 'mm1'; gymState.morphToId = 'mm4'; }
+          else { gymState.morphFromId = 'major'; gymState.morphToId = 'mixolydian'; }
+          renderModesGym(stage);
+        }));
         stage.querySelectorAll('[data-morph-to]').forEach(b => b.addEventListener('click', () => { gymState.morphToId = b.dataset.morphTo; renderModesGym(stage); }));
         stage.querySelector('#mpTonicSel').addEventListener('change', e => { gymState.morphTonic = e.target.value; renderModesGym(stage); });
         stage.querySelector('#mpFromSel').addEventListener('change', e => { gymState.morphFromId = e.target.value; renderModesGym(stage); });

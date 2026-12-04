@@ -219,7 +219,7 @@ def main():
               results.morphLhSvgCount = document.querySelectorAll('#morphSvgHost svg').length;
               document.getElementById('handednessToggle').click();
 
-              // Verify new theory-data math builders
+              // Verify new theory-data math builders across Major & non-Major scales
               const cDiag = window.AUG.theory.buildChromaticBoxPath(5, 'diagonal');
               results.chromStepsTotal = cDiag.allSteps.length;
               results.chromGbBridge = cDiag.stepsAsc.filter(s => s.shiftTag === 'gb-bridge').length;
@@ -229,6 +229,25 @@ def main():
               const morphCmp = window.AUG.theory.getParallelMorphComparison('major', 'mixolydian', 'A', 4);
               results.morphDiffCount = morphCmp.changedDegrees.length;
               results.morphDiffLabel = morphCmp.changedDegrees[0] ? morphCmp.changedDegrees[0].to : '';
+
+              // Non-major scales in Boxes, Horizontal, and Morph
+              results.allScalesBoxCount = ['harmonic_minor', 'minor_pentatonic', 'blues_std', 'mm4', 'ex_hirajoshi']
+                .filter(id => window.AUG.theory.buildModeBoxChart(id, 'A', 5, false).allMidis.length >= 10).length;
+              const pentBlueMorph = window.AUG.theory.getParallelMorphComparison('minor_pentatonic', 'blues_std', 'A', 5);
+              results.pentBlueAdded = pentBlueMorph.changedDegrees.length === 1 && pentBlueMorph.changedDegrees[0].to === 'b5';
+              results.hirajoshiHorizCount = window.AUG.theory.buildHorizontalScalePath('ex_hirajoshi', 'A', 6).notes.length;
+
+              // UI test switching Stage 2 scale dropdown to Blues
+              document.querySelector('[data-tab="exercises"]').click();
+              document.querySelector('[data-gym-tab="scales"]').click();
+              document.querySelector('[data-scale-stage="boxes"]').click();
+              const scSel = document.getElementById('mbScaleSel');
+              results.mbScaleOptionsCount = scSel ? scSel.querySelectorAll('option').length : 0;
+              if (scSel) {
+                scSel.value = 'harmonic_minor';
+                scSel.dispatchEvent(new Event('change'));
+              }
+              results.afterHarmMinHeading = document.getElementById('gymStage').innerText.includes('Harmonic Minor');
 
               // Verify lesson quick-launch into Gym
               document.querySelector('[data-tab="lessons"]').click();
@@ -280,6 +299,11 @@ def main():
             assert data.get("chromSvgCount") == 1
             assert data.get("morphSvgCount") == 1 and data.get("morphLhSvgCount") == 1
             assert data.get("morphDiffCount") == 1 and data.get("morphDiffLabel") == "b7"
+            assert data.get("allScalesBoxCount") == 5
+            assert data.get("pentBlueAdded") is True
+            assert data.get("hirajoshiHorizCount") >= 5
+            assert data.get("mbScaleOptionsCount") >= 40
+            assert data.get("afterHarmMinHeading") is True
             assert data.get("boxSeqTriad") > 0 and data.get("boxSeqPendulum") > 0
             assert data.get("w3HasGymBtn") and data.get("w3LaunchedScales")
             assert data.get("lessonsCount") == 32

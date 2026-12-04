@@ -379,16 +379,48 @@
     { id: 'locrian',    name: 'Locrian',    roman: 'vii°', degIndex: 6, parentOffset: 11, chordQual: 'Half-Dim (1-b3-b5-b7)',  charNote: 'b2 + b5 Tension',          jamProg: 'vii° Tension',         intervals: [0,1,3,5,6,8,10], labels: ['1','b2','b3','4','b5','b6','b7'] }
   ];
 
-  // Builds one of Scotty's 12 Color-Coded Finger Charts (Box 1..12) for any mode & key
-  function buildModeBoxChart(modeId, keyName, boxNum, parentLocked = false) {
-    const mode = DIATONIC_MODES.find(m => m.id === modeId) || DIATONIC_MODES[0];
-    const majorIntervals = [0, 2, 4, 5, 7, 9, 11];
+  // Resolves any Diatonic Mode, Must-Know/Blues Scale, Melodic Minor Mode, or Exotic Scale
+  function resolveScaleDef(scaleOrModeId) {
+    const dm = DIATONIC_MODES.find(m => m.id === scaleOrModeId);
+    if (dm) {
+      return { ...dm, isDiatonicMode: true, parentIntervals: [0, 2, 4, 5, 7, 9, 11], parentLabel: 'Major' };
+    }
+    const sc = ALL_SCALES.find(s => s.id === scaleOrModeId) || ALL_SCALES[1];
+    const mmOffsets = { mm1: 0, mm2: 2, mm3: 3, mm4: 5, mm5: 7, mm6: 9, mm7: 11 };
+    if (mmOffsets[sc.id] !== undefined) {
+      return {
+        ...sc,
+        roman: sc.roman || '',
+        parentOffset: mmOffsets[sc.id],
+        parentIntervals: [0, 2, 3, 5, 7, 9, 11],
+        parentLabel: 'Melodic Min',
+        charNote: sc.cat,
+        chordQual: sc.intervals.includes(3) ? 'Minor Family' : 'Major / Dom Family',
+        isDiatonicMode: false
+      };
+    }
+    return {
+      ...sc,
+      roman: sc.roman || sc.cat || '',
+      parentOffset: 0,
+      parentIntervals: sc.intervals,
+      parentLabel: sc.name,
+      charNote: sc.cat || 'Scale',
+      chordQual: sc.intervals.includes(3) ? 'Minor Family (1-b3-5)' : (sc.intervals.includes(4) ? 'Major Family (1-3-5)' : 'Symmetrical / Modal'),
+      isDiatonicMode: false
+    };
+  }
+
+  // Builds one of Scotty's 12 Color-Coded Finger Charts (Box 1..12) for ANY Scale or Mode
+  function buildModeBoxChart(scaleOrModeId, keyName, boxNum, parentLocked = false) {
+    const mode = resolveScaleDef(scaleOrModeId);
+    const baseIntervals = parentLocked ? mode.parentIntervals : mode.intervals;
     const lowToHighPcs = [4, 9, 2, 7, 11, 4];    // Low E .. High E pitch classes
     const lowToHighMidis = [40, 45, 50, 55, 59, 64];
 
-    // Canonical Box N has parent Major root on Low E at fret boxNum (pc = (4 + boxNum) % 12)
+    // Canonical Box N has root/parent on Low E at fret boxNum (pc = (4 + boxNum) % 12)
     const canonParentPc = (4 + boxNum) % 12;
-    const canonScalePcs = majorIntervals.map(iv => (canonParentPc + iv) % 12);
+    const canonScalePcs = baseIntervals.map(iv => (canonParentPc + iv) % 12);
 
     const rowsByString = lowToHighPcs.map(strPc =>
       [1, 2, 3, 4, 5].filter(r => canonScalePcs.includes((strPc + r) % 12))
@@ -405,12 +437,14 @@
 
     // Actual neck placement for the selected key
     const chosenPc = noteToPc(keyName);
-    const parentRootPc = parentLocked ? chosenPc : ((chosenPc - mode.parentOffset + 12) % 12);
-    const modeRootPc = (parentRootPc + mode.parentOffset) % 12;
+    const useOffset = parentLocked || mode.isDiatonicMode;
+    const effectiveOffset = useOffset ? mode.parentOffset : 0;
+    const parentRootPc = parentLocked ? chosenPc : ((chosenPc - effectiveOffset + 12) % 12);
+    const modeRootPc = (parentRootPc + effectiveOffset) % 12;
     const modeRootName = pcToNote(modeRootPc, keyName);
     const parentRootName = pcToNote(parentRootPc, keyName);
     const delta = ((parentRootPc - canonParentPc) % 12 + 12) % 12;
-    const startFret = 1 + delta; // fret corresponding to diagram row 1 (can wrap mod 12 if needed, keep 1..12 natural)
+    const startFret = 1 + delta;
 
     const dotsByString = rowsByString.map((pts, strIdx) => {
       return pts.map(row => {
@@ -462,11 +496,13 @@
     };
   }
 
-  // Finds which canonical Box (1..12) places a Mode/Key cleanly at targetStartFret (1..12)
-  function findBoxNumAtFret(modeId, keyName, targetStartFret = 4, parentLocked = false) {
-    const mode = DIATONIC_MODES.find(m => m.id === modeId) || DIATONIC_MODES[0];
+  // Finds which canonical Box (1..12) places any Scale/Mode & Key cleanly at targetStartFret (1..12)
+  function findBoxNumAtFret(scaleOrModeId, keyName, targetStartFret = 4, parentLocked = false) {
+    const mode = resolveScaleDef(scaleOrModeId);
     const chosenPc = noteToPc(keyName);
-    const parentRootPc = parentLocked ? chosenPc : ((chosenPc - mode.parentOffset + 12) % 12);
+    const useOffset = parentLocked || mode.isDiatonicMode;
+    const effectiveOffset = useOffset ? mode.parentOffset : 0;
+    const parentRootPc = parentLocked ? chosenPc : ((chosenPc - effectiveOffset + 12) % 12);
     const delta = ((targetStartFret - 1) % 12 + 12) % 12;
     const canonParentPc = ((parentRootPc - delta) % 12 + 12) % 12;
     const boxNum = ((canonParentPc - 4) % 12 + 12) % 12;
@@ -550,9 +586,9 @@
     };
   }
 
-  // Linear Single-String Scale Path (breaks vertical box tunnel-vision)
-  function buildHorizontalScalePath(modeId, keyName, stringNum = 6) {
-    const mode = DIATONIC_MODES.find(m => m.id === modeId) || DIATONIC_MODES[0];
+  // Linear Single-String Scale Path (breaks vertical box tunnel-vision; supports all 42 scales)
+  function buildHorizontalScalePath(scaleOrModeId, keyName, stringNum = 6) {
+    const mode = resolveScaleDef(scaleOrModeId);
     const strObj = STRINGS.find(s => s.num === stringNum) || STRINGS[5]; // default Low E
     const rootPc = noteToPc(keyName);
     const notes = [];
@@ -640,12 +676,12 @@
     return [...asc, ...asc.slice(0, -1).reverse()];
   }
 
-  // Compares two Parallel Modes (same Tonic) inside the exact same neck fret window
-  function getParallelMorphComparison(fromModeId, toModeId, keyName, anchorStartFret = 4) {
-    const boxFrom = findBoxNumAtFret(fromModeId, keyName, anchorStartFret, false);
-    const boxTo = findBoxNumAtFret(toModeId, keyName, anchorStartFret, false);
-    const chartFrom = buildModeBoxChart(fromModeId, keyName, boxFrom, false);
-    const chartTo = buildModeBoxChart(toModeId, keyName, boxTo, false);
+  // Compares two Parallel Scales/Modes (same Tonic) inside the exact same neck fret window
+  function getParallelMorphComparison(fromScaleId, toScaleId, keyName, anchorStartFret = 4) {
+    const boxFrom = findBoxNumAtFret(fromScaleId, keyName, anchorStartFret, false);
+    const boxTo = findBoxNumAtFret(toScaleId, keyName, anchorStartFret, false);
+    const chartFrom = buildModeBoxChart(fromScaleId, keyName, boxFrom, false);
+    const chartTo = buildModeBoxChart(toScaleId, keyName, boxTo, false);
 
     const flatFrom = chartFrom.dotsByString.flat();
     const flatTo = chartTo.dotsByString.flat();
@@ -657,21 +693,32 @@
       .filter(d => !toKeys.has(`${d.strIdx}-${d.actualFret}`))
       .map(d => ({ strIdx: d.strIdx, row: d.row, label: d.degLabel, noteName: d.noteName }));
 
-    // Moved-in / altered dots: new fret positions in chartTo not present in chartFrom
+    // Moved-in / added dots: new fret positions in chartTo not present in chartFrom
     const changedKeys = new Set(
       flatTo.filter(d => !fromKeys.has(`${d.strIdx}-${d.actualFret}`)).map(d => `${d.strIdx}-${d.row}`)
     );
 
     const changedDegrees = [];
-    for (let i = 0; i < 7; i++) {
-      if (chartFrom.mode.intervals[i] !== chartTo.mode.intervals[i]) {
-        const diff = chartTo.mode.intervals[i] - chartFrom.mode.intervals[i];
-        changedDegrees.push({
-          from: chartFrom.mode.labels[i],
-          to: chartTo.mode.labels[i],
-          dir: diff > 0 ? '+1 fret (Sharp)' : '-1 fret (Flat)'
-        });
+    const ivA = chartFrom.mode.intervals;
+    const ivB = chartTo.mode.intervals;
+    if (ivA.length === ivB.length) {
+      for (let i = 0; i < ivA.length; i++) {
+        if (ivA[i] !== ivB[i]) {
+          const diff = ivB[i] - ivA[i];
+          changedDegrees.push({
+            from: chartFrom.mode.labels[i],
+            to: chartTo.mode.labels[i],
+            dir: diff > 0 ? `+${diff} fret` : `${diff} fret`
+          });
+        }
       }
+    } else {
+      ivA.forEach((iv, i) => {
+        if (!ivB.includes(iv)) changedDegrees.push({ from: chartFrom.mode.labels[i], to: '—', dir: 'Removed' });
+      });
+      ivB.forEach((iv, i) => {
+        if (!ivA.includes(iv)) changedDegrees.push({ from: '—', to: chartTo.mode.labels[i], dir: 'Added Note' });
+      });
     }
 
     return {
