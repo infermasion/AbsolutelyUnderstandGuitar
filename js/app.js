@@ -102,9 +102,10 @@
     const lesson = AUG.curriculum.LESSONS.find(l => l.week === appState.currentWeek) || AUG.curriculum.LESSONS[0];
     const isDone = appState.completedWeeks.includes(lesson.week);
 
-    const quickBtns = (lesson.quickTools || []).map((qt, idx) =>
-      `<button class="btn-secondary btn-sm" data-lesson-qt="${idx}">${AUG.icon(qt.tool === 'modes' ? 'grid' : 'compass', 13)} ${qt.label}</button>`
-    ).join('');
+    const quickBtns = (lesson.quickTools || []).map((qt, idx) => {
+      const icoName = qt.gymTab ? 'target' : (qt.tool === 'modes' ? 'grid' : 'compass');
+      return `<button class="btn-secondary btn-sm" data-lesson-qt="${idx}">${AUG.icon(icoName, 13)} ${qt.label}</button>`;
+    }).join('');
 
     const specialExamBtn = lesson.week === 11
       ? `<button class="btn-primary btn-sm" id="openL11ExamBtn">${AUG.icon('grad', 14)} Launch Lesson 11 Part 1 Quiz (29 Qs)</button>`
@@ -208,6 +209,11 @@
     container.querySelectorAll('[data-lesson-qt]').forEach(btn => {
       btn.addEventListener('click', () => {
         const qt = lesson.quickTools[Number(btn.dataset.lessonQt)];
+        if (qt.gymTab) {
+          AUG.exercises.openTab(qt.gymTab, qt.preset || {});
+          switchTab('exercises');
+          return;
+        }
         if (qt.preset) AUG.diagrams.setState(qt.preset);
         openQuickDrawer(qt.tool);
       });
@@ -227,6 +233,9 @@
   // TAB SWITCHING & QUICK-ACCESS DRAWER
   // =========================================================
   function switchTab(tabName) {
+    if (tabName !== 'exercises' && AUG.exercises && AUG.exercises.stopAllPacers) {
+      AUG.exercises.stopAllPacers();
+    }
     appState.activeTab = tabName;
     document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabName}`));

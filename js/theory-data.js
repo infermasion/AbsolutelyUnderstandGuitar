@@ -462,6 +462,227 @@
     };
   }
 
+  // Finds which canonical Box (1..12) places a Mode/Key cleanly at targetStartFret (1..12)
+  function findBoxNumAtFret(modeId, keyName, targetStartFret = 4, parentLocked = false) {
+    const mode = DIATONIC_MODES.find(m => m.id === modeId) || DIATONIC_MODES[0];
+    const chosenPc = noteToPc(keyName);
+    const parentRootPc = parentLocked ? chosenPc : ((chosenPc - mode.parentOffset + 12) % 12);
+    const delta = ((targetStartFret - 1) % 12 + 12) % 12;
+    const canonParentPc = ((parentRootPc - delta) % 12 + 12) % 12;
+    const boxNum = ((canonParentPc - 4) % 12 + 12) % 12;
+    return boxNum === 0 ? 12 : boxNum;
+  }
+
+  // Scotty's Chromatic "Dumb Machine" Path (Lesson 3 p. 7 & 4-Fret Stationary Box)
+  function buildChromaticBoxPath(startFret = 5, mode = 'diagonal') {
+    const lowToHighMidis = [40, 45, 50, 55, 59, 64];
+    const strNames = ['Low E', 'A', 'D', 'G', 'B', 'High E'];
+    const stepsAsc = [];
+    const safeStart = mode === 'diagonal'
+      ? Math.max(5, Math.min(11, Number(startFret) || 5))
+      : Math.max(1, Math.min(12, Number(startFret) || 5));
+
+    // In diagonal mode, Index shifts -1 fret on every string cross EXCEPT G(3)->B(4) (tuned Major 3rd!)
+    const stringBaseFret = mode === 'diagonal'
+      ? [safeStart, safeStart - 1, safeStart - 2, safeStart - 3, safeStart - 3, safeStart - 4]
+      : [safeStart, safeStart, safeStart, safeStart, safeStart, safeStart];
+
+    for (let s = 0; s < 6; s++) {
+      const f0 = stringBaseFret[s];
+      for (let k = 0; k < 4; k++) {
+        const fret = f0 + k;
+        const midi = lowToHighMidis[s] + fret;
+        const pc = midi % 12;
+        let shiftTag = 'none';
+        if (k === 0 && s > 0 && mode === 'diagonal') {
+          shiftTag = s === 4 ? 'gb-bridge' : 'index-shift';
+        }
+        stepsAsc.push({
+          dir: 'asc',
+          strIdx: s,
+          strName: strNames[s],
+          fret,
+          finger: k + 1,
+          midi,
+          pc,
+          noteName: CHROMATIC_SHARP[pc],
+          pick: (stepsAsc.length % 2 === 0) ? 'Down' : 'Up',
+          shiftTag
+        });
+      }
+    }
+
+    const stepsDesc = [];
+    for (let s = 5; s >= 0; s--) {
+      const f0 = stringBaseFret[s];
+      for (let k = 3; k >= 0; k--) {
+        const fret = f0 + k;
+        const midi = lowToHighMidis[s] + fret;
+        const pc = midi % 12;
+        let shiftTag = 'none';
+        if (k === 3 && s < 5 && mode === 'diagonal') {
+          shiftTag = s === 3 ? 'gb-bridge' : 'pinky-shift';
+        }
+        stepsDesc.push({
+          dir: 'desc',
+          strIdx: s,
+          strName: strNames[s],
+          fret,
+          finger: k + 1,
+          midi,
+          pc,
+          noteName: CHROMATIC_FLAT[pc],
+          pick: ((stepsAsc.length + stepsDesc.length) % 2 === 0) ? 'Down' : 'Up',
+          shiftTag
+        });
+      }
+    }
+
+    const allFrets = [...stepsAsc, ...stepsDesc].map(st => st.fret);
+    return {
+      mode,
+      startFret: safeStart,
+      minFret: Math.min(...allFrets),
+      maxFret: Math.max(...allFrets),
+      stepsAsc,
+      stepsDesc,
+      allSteps: [...stepsAsc, ...stepsDesc]
+    };
+  }
+
+  // Linear Single-String Scale Path (breaks vertical box tunnel-vision)
+  function buildHorizontalScalePath(modeId, keyName, stringNum = 6) {
+    const mode = DIATONIC_MODES.find(m => m.id === modeId) || DIATONIC_MODES[0];
+    const strObj = STRINGS.find(s => s.num === stringNum) || STRINGS[5]; // default Low E
+    const rootPc = noteToPc(keyName);
+    const notes = [];
+
+    for (let fret = 0; fret <= 15; fret++) {
+      const midi = strObj.midi + fret;
+      const pc = midi % 12;
+      const rel = (pc - rootPc + 12) % 12;
+      const idx = mode.intervals.indexOf(rel);
+      if (idx !== -1) {
+        const degLabel = mode.labels[idx];
+        const meta = getDegreeMeta(rel, degLabel);
+        notes.push({
+          fret,
+          midi,
+          pc,
+          noteName: pcToNote(pc, keyName),
+          degLabel,
+          meta
+        });
+      }
+    }
+
+    for (let i = 0; i < notes.length; i++) {
+      if (i < notes.length - 1) {
+        const diff = notes[i + 1].fret - notes[i].fret;
+        notes[i].stepToNext = diff;
+        notes[i].stepLabel = diff === 1 ? 'H' : (diff === 2 ? 'W' : diff + 'f');
+      } else {
+        notes[i].stepToNext = 0;
+        notes[i].stepLabel = '';
+      }
+    }
+
+    return { mode, keyName, strObj, notes };
+  }
+
+  // Generates musical traversal sequences inside any 5-fret Box Chart
+  function buildBoxSequence(chart, patternType = 'stepwise') {
+    const asc = chart.dotsByString.flat().slice().sort((a, b) => a.midi - b.midi);
+    if (!asc.length) return [];
+
+    if (patternType === 'triad') {
+      const triadNotes = asc.filter(d => [1, 3, 5].includes(d.meta.deg));
+      const seq = triadNotes.length ? triadNotes : asc;
+      return [...seq, ...seq.slice(0, -1).reverse()];
+    }
+
+    if (patternType === 'thirds') {
+      const seq = [];
+      for (let i = 0; i < asc.length - 2; i++) {
+        seq.push(asc[i], asc[i + 2]);
+      }
+      for (let i = asc.length - 1; i >= 2; i--) {
+        seq.push(asc[i], asc[i - 2]);
+      }
+      return seq;
+    }
+
+    if (patternType === 'groups4') {
+      const seq = [];
+      for (let i = 0; i <= asc.length - 4; i++) {
+        seq.push(asc[i], asc[i + 1], asc[i + 2], asc[i + 3]);
+      }
+      for (let i = asc.length - 1; i >= 3; i--) {
+        seq.push(asc[i], asc[i - 1], asc[i - 2], asc[i - 3]);
+      }
+      return seq;
+    }
+
+    if (patternType === 'pendulum') {
+      const rootIdx = Math.max(0, asc.findIndex(d => d.meta.deg === 1));
+      const pivot = asc[rootIdx];
+      const upper = asc.slice(rootIdx + 1, rootIdx + 8);
+      const seq = [];
+      upper.forEach(n => seq.push(pivot, n));
+      if (upper.length > 1) {
+        for (let i = upper.length - 2; i >= 0; i--) seq.push(pivot, upper[i]);
+      }
+      seq.push(pivot);
+      return seq.length ? seq : asc;
+    }
+
+    // Default: 'stepwise' up & back down without double-hitting top turnaround
+    return [...asc, ...asc.slice(0, -1).reverse()];
+  }
+
+  // Compares two Parallel Modes (same Tonic) inside the exact same neck fret window
+  function getParallelMorphComparison(fromModeId, toModeId, keyName, anchorStartFret = 4) {
+    const boxFrom = findBoxNumAtFret(fromModeId, keyName, anchorStartFret, false);
+    const boxTo = findBoxNumAtFret(toModeId, keyName, anchorStartFret, false);
+    const chartFrom = buildModeBoxChart(fromModeId, keyName, boxFrom, false);
+    const chartTo = buildModeBoxChart(toModeId, keyName, boxTo, false);
+
+    const flatFrom = chartFrom.dotsByString.flat();
+    const flatTo = chartTo.dotsByString.flat();
+    const fromKeys = new Set(flatFrom.map(d => `${d.strIdx}-${d.actualFret}`));
+    const toKeys = new Set(flatTo.map(d => `${d.strIdx}-${d.actualFret}`));
+
+    // Ghost dots: positions present in chartFrom that disappeared in chartTo
+    const ghostDots = flatFrom
+      .filter(d => !toKeys.has(`${d.strIdx}-${d.actualFret}`))
+      .map(d => ({ strIdx: d.strIdx, row: d.row, label: d.degLabel, noteName: d.noteName }));
+
+    // Moved-in / altered dots: new fret positions in chartTo not present in chartFrom
+    const changedKeys = new Set(
+      flatTo.filter(d => !fromKeys.has(`${d.strIdx}-${d.actualFret}`)).map(d => `${d.strIdx}-${d.row}`)
+    );
+
+    const changedDegrees = [];
+    for (let i = 0; i < 7; i++) {
+      if (chartFrom.mode.intervals[i] !== chartTo.mode.intervals[i]) {
+        const diff = chartTo.mode.intervals[i] - chartFrom.mode.intervals[i];
+        changedDegrees.push({
+          from: chartFrom.mode.labels[i],
+          to: chartTo.mode.labels[i],
+          dir: diff > 0 ? '+1 fret (Sharp)' : '-1 fret (Flat)'
+        });
+      }
+    }
+
+    return {
+      chartFrom,
+      chartTo,
+      ghostDots,
+      changedKeys,
+      changedDegrees
+    };
+  }
+
   const ICONS = {
     brand:     '<path d="M14.5 3.5a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8l-2.3 2.3a4 4 0 0 1-4.8.6L8.2 17.6a3 3 0 1 1-3.8-3.8l5.2-5.2a4 4 0 0 1 .6-4.8Z"/><circle cx="7" cy="17" r="1"/>',
     calendar:  '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -521,6 +742,11 @@
     getDegreeMeta,
     buildHarmonizedChords,
     buildModeBoxChart,
+    findBoxNumAtFret,
+    buildChromaticBoxPath,
+    buildHorizontalScalePath,
+    buildBoxSequence,
+    getParallelMorphComparison,
     midiToFreq
   };
 })();

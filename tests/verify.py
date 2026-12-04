@@ -193,10 +193,50 @@ def main():
               }
 
               document.querySelector('[data-tab="exercises"]').click();
-              for (const gt of ['warmup', 'switcher', 'sniper', 'ear', 'speller', 'decoder', 'exams']) {
+              for (const gt of ['scales', 'modes_gym', 'warmup', 'switcher', 'sniper', 'ear', 'speller', 'decoder', 'exams']) {
                 document.querySelector('[data-gym-tab="' + gt + '"]').click();
                 results['gym_' + gt] = document.getElementById('gymStage').innerText.length;
               }
+
+              // Test Chromatic & Major Lab stages + pattern sequences
+              document.querySelector('[data-gym-tab="scales"]').click();
+              for (const st of ['chromatic', 'boxes', 'horizontal', 'iq']) {
+                document.querySelector('[data-scale-stage="' + st + '"]').click();
+                results['scale_stage_' + st] = document.getElementById('gymStage').innerText.length;
+              }
+              document.querySelector('[data-scale-stage="chromatic"]').click();
+              results.chromSvgCount = document.querySelectorAll('#chromSvgHost svg').length;
+
+              // Test Mode & Jam Trainer drills + Left-Handed flip
+              document.querySelector('[data-gym-tab="modes_gym"]').click();
+              for (const md of ['colorshift', 'morph', 'jamtracker', 'earquiz']) {
+                document.querySelector('[data-mdrill="' + md + '"]').click();
+                results['mode_drill_' + md] = document.getElementById('gymStage').innerText.length;
+              }
+              document.querySelector('[data-mdrill="morph"]').click();
+              results.morphSvgCount = document.querySelectorAll('#morphSvgHost svg').length;
+              document.getElementById('handednessToggle').click();
+              results.morphLhSvgCount = document.querySelectorAll('#morphSvgHost svg').length;
+              document.getElementById('handednessToggle').click();
+
+              // Verify new theory-data math builders
+              const cDiag = window.AUG.theory.buildChromaticBoxPath(5, 'diagonal');
+              results.chromStepsTotal = cDiag.allSteps.length;
+              results.chromGbBridge = cDiag.stepsAsc.filter(s => s.shiftTag === 'gb-bridge').length;
+              const chartC3 = window.AUG.theory.buildModeBoxChart('major', 'C', 3, false);
+              results.boxSeqTriad = window.AUG.theory.buildBoxSequence(chartC3, 'triad').length;
+              results.boxSeqPendulum = window.AUG.theory.buildBoxSequence(chartC3, 'pendulum').length;
+              const morphCmp = window.AUG.theory.getParallelMorphComparison('major', 'mixolydian', 'A', 4);
+              results.morphDiffCount = morphCmp.changedDegrees.length;
+              results.morphDiffLabel = morphCmp.changedDegrees[0] ? morphCmp.changedDegrees[0].to : '';
+
+              // Verify lesson quick-launch into Gym
+              document.querySelector('[data-tab="lessons"]').click();
+              window.AUG.app.goToWeek(3);
+              const w3GymBtn = Array.from(document.querySelectorAll('[data-lesson-qt]')).find(b => b.textContent.includes('Gym'));
+              results.w3HasGymBtn = !!w3GymBtn;
+              if (w3GymBtn) w3GymBtn.click();
+              results.w3LaunchedScales = document.getElementById('tab-exercises').classList.contains('active') && document.querySelectorAll('#chromSvgHost svg').length === 1;
 
               document.querySelector('[data-tab="lessons"]').click();
               window.AUG.app.goToWeek(11);
@@ -235,6 +275,13 @@ def main():
             assert data.get("lhLabel") == "Left-Handed"
             assert data.get("modeBoxes12") == 12
             assert data.get("dorianBoxes12") == 12
+            assert data.get("chromStepsTotal") == 48
+            assert data.get("chromGbBridge") == 1
+            assert data.get("chromSvgCount") == 1
+            assert data.get("morphSvgCount") == 1 and data.get("morphLhSvgCount") == 1
+            assert data.get("morphDiffCount") == 1 and data.get("morphDiffLabel") == "b7"
+            assert data.get("boxSeqTriad") > 0 and data.get("boxSeqPendulum") > 0
+            assert data.get("w3HasGymBtn") and data.get("w3LaunchedScales")
             assert data.get("lessonsCount") == 32
             assert data.get("l11Count") == 29
             assert data.get("l32Count") == 34

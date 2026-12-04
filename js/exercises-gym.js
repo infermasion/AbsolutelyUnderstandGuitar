@@ -2,7 +2,51 @@
   const AUG = (window.AUG = window.AUG || {});
 
   const gymState = {
-    activeTab: 'warmup', // warmup | switcher | sniper | ear | speller | decoder | exams
+    activeTab: 'scales', // scales | modes_gym | warmup | switcher | sniper | ear | speller | decoder | exams
+    // Chromatic & Major Scales Lab
+    scaleStage: 'chromatic', // chromatic | boxes | horizontal | iq
+    chromMode: 'diagonal', // diagonal | stationary
+    chromStartFret: 5,
+    boxMode: 'boxes', // boxes (1 Key all 12) | inposition (1 Fret Pos rotating keys)
+    boxKey: 'C',
+    boxNum: 3,
+    boxAnchorFret: 4,
+    boxFilter: 'all', // all | 0 | 1 | 2
+    boxPattern: 'stepwise', // stepwise | triad | thirds | groups4 | pendulum
+    boxLabel: 'degrees', // degrees | fingers | notes | color
+    horizKey: 'G',
+    horizMode: 'major',
+    horizString: 6,
+    pacerRunning: false,
+    pacerStepIdx: -1,
+    pacerSubdiv: 1, // 1 = quarter, 2 = eighth
+    pacerTimer: null,
+    // Fretboard IQ Challenge
+    iqBoxNum: 3,
+    iqKey: 'C',
+    iqTargetDeg: null, // { label, name, expectedKeys: [] }
+    iqFoundKeys: new Set(),
+    iqScore: 0,
+    iqTotal: 0,
+    iqMsg: 'Click every requested interval inside the masked fretboard box.',
+    // Mode & Jam Trainer
+    modeDrill: 'colorshift', // colorshift | morph | jamtracker | earquiz
+    mjParentKey: 'A',
+    mjBoxNum: 1,
+    mjModeId: 'major',
+    mjLabel: 'degrees',
+    morphTonic: 'A',
+    morphAnchorFret: 4,
+    morphFromId: 'major',
+    morphToId: 'mixolydian',
+    jamProg: 'prog1', // prog1 | prog2 | prog3 | prog4 | blues
+    jamKey: 'A',
+    jamBoxNum: 5,
+    liveJamChord: null,
+    modeEarQ: null,
+    modeEarScore: 0,
+    modeEarTotal: 0,
+    modeEarMsg: 'Press "Play Drone + Mode" and identify what you hear against the Tonic bass.',
     // Warmup
     spiderPattern: '1-2-3-4',
     spiderStep: 0,
@@ -51,24 +95,57 @@
     try { localStorage.setItem('aug_pb_' + key, String(val)); } catch {}
   }
 
+  function stopAllPacers() {
+    gymState.pacerRunning = false;
+    gymState.pacerStepIdx = -1;
+    if (gymState.pacerTimer) { clearTimeout(gymState.pacerTimer); gymState.pacerTimer = null; }
+    stopWarmupCursor();
+    if (AUG.audio && AUG.audio.stopDrone) AUG.audio.stopDrone();
+  }
+
+  function startStepPacer(totalSteps, onTickStep, onStopDone) {
+    stopAllPacers();
+    if (!totalSteps) return;
+    gymState.pacerRunning = true;
+    let step = 0;
+
+    const advance = () => {
+      if (!gymState.pacerRunning) return;
+      if (step >= totalSteps) step = 0;
+      gymState.pacerStepIdx = step;
+      onTickStep(step);
+      step++;
+      const bpm = Math.max(40, AUG.audio.getState().bpm || 90);
+      const stepMs = ((60 / bpm) / gymState.pacerSubdiv) * 1000;
+      gymState.pacerTimer = setTimeout(advance, stepMs);
+    };
+
+    advance();
+    if (onStopDone) {
+      // Allow UI button updates immediately after first tick
+    }
+  }
+
   function render(container) {
     if (!container) return;
     const tabs = [
-      { id: 'warmup',   ico: 'sliders',  label: 'Warm-Up &amp; Spider/Triads' },
-      { id: 'switcher', ico: 'clock',    label: '1-Min Chord Switcher' },
-      { id: 'sniper',   ico: 'target',   label: 'Fretboard Note Sniper' },
-      { id: 'ear',      ico: 'ear',      label: 'Interval Ear &amp; Rule of 9' },
-      { id: 'speller',  ico: 'ruler',    label: 'Slide Rule Spelling Quiz' },
-      { id: 'decoder',  ico: 'search',   label: 'CAGED Shape Decoder' },
-      { id: 'exams',    ico: 'grad',     label: 'AUG Official Exams (L11 &amp; L32)' }
+      { id: 'scales',    ico: 'neck',     label: 'Chromatic &amp; Major Lab' },
+      { id: 'modes_gym', ico: 'grid',     label: 'Mode &amp; Jam Trainer' },
+      { id: 'warmup',    ico: 'sliders',  label: 'Warm-Up &amp; Spider' },
+      { id: 'switcher',  ico: 'clock',    label: '1-Min Chord Switcher' },
+      { id: 'sniper',    ico: 'target',   label: 'Fretboard Note Sniper' },
+      { id: 'ear',       ico: 'ear',      label: 'Interval Ear &amp; Rule of 9' },
+      { id: 'speller',   ico: 'ruler',    label: 'Slide Rule Quiz' },
+      { id: 'decoder',   ico: 'search',   label: 'CAGED Decoder' },
+      { id: 'exams',     ico: 'grad',     label: 'Official Exams (L11 &amp; L32)' }
     ];
 
     container.innerHTML = `
       <div class="gym-header">
         <div>
-          <h1 style="margin:0 0 4px;font-size:23px;display:flex;align-items:center;gap:9px;">${AUG.icon('target', 20)} Exercises Gym &amp; Practice Studio</h1>
+          <h1 style="margin:0 0 4px;font-size:23px;display:flex;align-items:center;gap:9px;">${AUG.icon('target', 20)} Exercises Gym &amp; Scale/Mode Studio</h1>
           <p style="margin:0;color:var(--text-secondary);font-size:13.5px;">
-            Active drills blending Scotty West’s AUG curriculum with Spider warm-ups, 1-Minute Chord Changes, Triad Arpeggios, Ear Training, and both official Handbook Exams. Use the <strong>Drum Machine bar below</strong> on every physical drill!
+            Progressive Scotty West drills: build <strong>Dumb Machine</strong> chromatic control first, unlock the <strong>Major Scale</strong> across 12 boxes &amp; single strings, then master <strong>Diatonic Modes</strong> over live chord changes. Syncs to the <strong>Bottom Drum &amp; Jam Bar</strong>!
           </p>
         </div>
       </div>
@@ -80,20 +157,849 @@
 
     container.querySelectorAll('[data-gym-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
-        stopWarmupCursor();
+        stopAllPacers();
         gymState.activeTab = btn.dataset.gymTab;
         render(container);
       });
     });
 
     const stage = container.querySelector('#gymStage');
-    if (gymState.activeTab === 'warmup') renderWarmup(stage);
+    if (gymState.activeTab === 'scales') renderScalesLab(stage);
+    else if (gymState.activeTab === 'modes_gym') renderModesGym(stage);
+    else if (gymState.activeTab === 'warmup') renderWarmup(stage);
     else if (gymState.activeTab === 'switcher') renderSwitcher(stage);
     else if (gymState.activeTab === 'sniper') renderSniper(stage);
     else if (gymState.activeTab === 'ear') renderEarTrainer(stage);
     else if (gymState.activeTab === 'speller') renderSpeller(stage);
     else if (gymState.activeTab === 'decoder') renderDecoder(stage);
     else if (gymState.activeTab === 'exams') renderExams(stage);
+  }
+
+  // =========================================================
+  // A. CHROMATIC & MAJOR SCALE TRAINING LAB (Lessons 3, 14-16)
+  // =========================================================
+  function renderChromaticNeckSvg(pathObj, activeStepIdx = -1) {
+    const leftHanded = AUG.app ? AUG.app.getState().leftHanded : false;
+    const fretCount = Math.max(4, pathObj.maxFret - pathObj.minFret + 1);
+    const strNames = ['E', 'A', 'D', 'G', 'B', 'e'];
+    const frets = Array.from({ length: fretCount }, (_, i) => pathObj.minFret + i);
+    const visFrets = leftHanded ? [...frets].reverse() : frets;
+    const strIndices = [5, 4, 3, 2, 1, 0]; // High e on top row to match horizontal neck view
+
+    const colW = 54;
+    const padL = 56;
+    const padT = 30;
+    const rowH = 30;
+    const w = padL + fretCount * colW + 24;
+    const h = padT + 6 * rowH + 22;
+
+    const activeStep = activeStepIdx >= 0 ? pathObj.allSteps[activeStepIdx] : null;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:680px;height:auto;display:block;margin:0 auto;" aria-label="Chromatic Scale Box Fretboard">`;
+    svg += `<rect x="${padL - 8}" y="${padT}" width="${fretCount * colW + 16}" height="${rowH * 5 + 22}" rx="8" fill="#181210" stroke="rgba(255,255,255,0.12)"/>`;
+
+    // Highlight G <-> B string bridge zone when in diagonal mode
+    if (pathObj.mode === 'diagonal') {
+      const yTop = padT + 1 * rowH + 11; // B string row
+      const yBot = padT + 2 * rowH + 11; // G string row
+      svg += `<rect x="${padL - 4}" y="${yTop - 12}" width="${fretCount * colW + 8}" height="${(yBot - yTop) + 24}" rx="5" fill="rgba(56, 189, 248, 0.08)" stroke="rgba(56, 189, 248, 0.25)" stroke-dasharray="4 3"/>`;
+    }
+
+    // Fret vertical wires & top numbers
+    visFrets.forEach((f, idx) => {
+      const cx = padL + (idx + 0.5) * colW;
+      const lineX = padL + idx * colW;
+      svg += `<line x1="${lineX}" y1="${padT}" x2="${lineX}" y2="${padT + rowH * 5 + 22}" stroke="#475569" stroke-width="${f === 1 && !leftHanded ? 3 : 1.3}"/>`;
+      svg += `<text x="${cx}" y="${padT - 10}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700" font-family="monospace">Fret ${f}</text>`;
+    });
+    svg += `<line x1="${padL + fretCount * colW}" y1="${padT}" x2="${padL + fretCount * colW}" y2="${padT + rowH * 5 + 22}" stroke="#475569" stroke-width="1.3"/>`;
+
+    // String wires & labels
+    strIndices.forEach((sIdx, visRow) => {
+      const cy = padT + visRow * rowH + 16;
+      svg += `<text x="24" y="${cy + 4}" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-weight="800">${strNames[sIdx]}</text>`;
+      svg += `<line x1="${padL - 8}" y1="${cy}" x2="${padL + fretCount * colW + 8}" y2="${cy}" stroke="#94a3b8" stroke-width="${1 + (5 - sIdx) * 0.24}" opacity="0.65"/>`;
+    });
+
+    // Dots (asc steps represent all physical chromatic dots in this run)
+    pathObj.stepsAsc.forEach((st, idx) => {
+      const visRow = strIndices.indexOf(st.strIdx);
+      const visCol = visFrets.indexOf(st.fret);
+      if (visRow === -1 || visCol === -1) return;
+      const cx = padL + (visCol + 0.5) * colW;
+      const cy = padT + visRow * rowH + 16;
+      const isActive = activeStep && activeStep.strIdx === st.strIdx && activeStep.fret === st.fret;
+      const isRootNote = st.strIdx === 0 && st.finger === 1;
+      const fill = isActive ? '#fbbf24' : (isRootNote ? '#ef4444' : '#1f2937');
+      const stroke = isActive ? '#ffffff' : (st.shiftTag === 'gb-bridge' ? '#38bdf8' : (st.shiftTag === 'index-shift' ? '#f59e0b' : '#64748b'));
+
+      svg += `<g data-chrom-midi="${st.midi}" style="cursor:pointer;">`;
+      if (isActive) {
+        svg += `<circle cx="${cx}" cy="${cy}" r="14.5" fill="none" stroke="#fbbf24" stroke-width="2" opacity="0.8"/>`;
+      }
+      svg += `<circle cx="${cx}" cy="${cy}" r="${isActive ? 11.5 : 10}" fill="${fill}" stroke="${stroke}" stroke-width="${isActive ? 2.5 : 1.6}"/>`;
+      svg += `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" fill="${isActive ? '#111827' : '#f8fafc'}" font-size="10" font-weight="800">${st.finger}</text>`;
+      svg += `<title>${st.noteName} · ${st.strName} Fret ${st.fret} (Finger ${st.finger})</title>`;
+      svg += `</g>`;
+    });
+
+    svg += `</svg>`;
+    return svg;
+  }
+
+  function renderScalesLab(stage) {
+    const T = AUG.theory;
+    const subNav = `
+      <div class="sequence-pill-bar" style="margin-bottom:14px;">
+        <button class="gym-tab ${gymState.scaleStage === 'chromatic' ? 'active' : ''}" data-scale-stage="chromatic">1. Chromatic "Dumb Machine" (p. 7)</button>
+        <button class="gym-tab ${gymState.scaleStage === 'boxes' ? 'active' : ''}" data-scale-stage="boxes">2. Major Scale 12 Boxes &amp; Sequences</button>
+        <button class="gym-tab ${gymState.scaleStage === 'horizontal' ? 'active' : ''}" data-scale-stage="horizontal">3. Single-String W-W-H &amp; Octaves</button>
+        <button class="gym-tab ${gymState.scaleStage === 'iq' ? 'active' : ''}" data-scale-stage="iq">4. Fretboard IQ Challenge</button>
+      </div>
+    `;
+
+    let body = '';
+    let postBind = () => {};
+
+    if (gymState.scaleStage === 'chromatic') {
+      const cPath = T.buildChromaticBoxPath(gymState.chromStartFret, gymState.chromMode);
+      const curStep = gymState.pacerStepIdx >= 0 ? cPath.allSteps[gymState.pacerStepIdx % cPath.allSteps.length] : null;
+      const shiftLabelMap = {
+        'none': { text: 'Stay in 4-Finger Box (1 Finger = 1 Fret)', cls: 'shift-0' },
+        'index-shift': { text: 'INDEX SHIFT (-1 Fret Left on String Cross)', cls: 'shift-1' },
+        'pinky-shift': { text: 'PINKY SHIFT (+1 Fret Right Ascending Back)', cls: 'shift-1' },
+        'gb-bridge': { text: 'G <-> B BRIDGE: ZERO SHIFT (Major 3rd Tuning)', cls: 'shift-2' }
+      };
+      const curShift = curStep ? shiftLabelMap[curStep.shiftTag] : { text: 'Press Start Live Guide or click any dot to hear note', cls: 'shift-0' };
+
+      body = `
+        <div class="card card-elevated">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0 0 4px;">${AUG.icon('neck', 16)} Chromatic Scale Trainer — "4 Fingers = 4 Frets" (Lesson 3, p. 7)</h3>
+              <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">Master the neck mechanics first: play strict <strong>Down-Up</strong> alternate picking and call note names <strong>Sharp (#) ascending</strong> and <strong>Flat (b) descending</strong>.</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <label class="ctrl-label"><span>Pattern</span>
+                <select id="chModeSel">
+                  <option value="diagonal" ${gymState.chromMode === 'diagonal' ? 'selected' : ''}>Full 24-Note Shift Run (Index / Pinky Shifts)</option>
+                  <option value="stationary" ${gymState.chromMode === 'stationary' ? 'selected' : ''}>Stationary 4-Fret Spider Box</option>
+                </select>
+              </label>
+              <label class="ctrl-label"><span>Start Fret (Low E)</span>
+                <select id="chFretSel">
+                  ${[5, 6, 7, 8, 9, 10].map(f => `<option value="${f}" ${gymState.chromStartFret === f ? 'selected' : ''}>Fret ${f} (${T.CHROMATIC_SHARP[(4 + f) % 12]})</option>`).join('')}
+                </select>
+              </label>
+              <label class="ctrl-label"><span>Speed</span>
+                <select id="chSubdivSel">
+                  <option value="1" ${gymState.pacerSubdiv === 1 ? 'selected' : ''}>Quarter Notes (1x)</option>
+                  <option value="2" ${gymState.pacerSubdiv === 2 ? 'selected' : ''}>Eighth Notes (2x)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="live-beat-pacer" id="chromReadout">
+            <div class="pacer-main-pill">
+              <small>${curStep ? (curStep.dir === 'asc' ? 'ASCENDING (#)' : 'DESCENDING (b)') : 'READY'}</small>
+              <strong id="chromStepLabel">${curStep ? `${curStep.noteName} · ${curStep.strName} Fr ${curStep.fret} (Finger ${curStep.finger} · ${curStep.pick})` : '48 Steps (2 Octaves Up & Down)'}</strong>
+            </div>
+            <span class="shift-pill ${curShift.cls}" id="chromShiftBadge">${curShift.text}</span>
+          </div>
+
+          <div class="fretboard-wrap" style="margin:12px 0;" id="chromSvgHost">
+            ${renderChromaticNeckSvg(cPath, gymState.pacerStepIdx)}
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-primary btn-sm" id="chromPacerBtn">${gymState.pacerRunning ? `${AUG.icon('stop', 13)} Stop Live Guide` : `${AUG.icon('play', 13)} Start Live Guide (${AUG.audio.getState().bpm} BPM)`}</button>
+              <button class="btn-secondary btn-sm" id="chromDemoBtn">${AUG.icon('volume', 13)} Hear 1-Octave Chromatic</button>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);">
+              Cyan outline = <strong>G &lt;-&gt; B Zero-Shift Bridge</strong> · Amber ring = <strong>Index/Pinky Shift (-1/+1)</strong>
+            </div>
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        stage.querySelector('#chModeSel').addEventListener('change', e => { stopAllPacers(); gymState.chromMode = e.target.value; renderScalesLab(stage); });
+        stage.querySelector('#chFretSel').addEventListener('change', e => { stopAllPacers(); gymState.chromStartFret = Number(e.target.value); renderScalesLab(stage); });
+        stage.querySelector('#chSubdivSel').addEventListener('change', e => { gymState.pacerSubdiv = Number(e.target.value); });
+        stage.querySelectorAll('[data-chrom-midi]').forEach(el => el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.chromMidi))));
+        stage.querySelector('#chromDemoBtn').addEventListener('click', () => {
+          AUG.audio.playScaleMidis(cPath.stepsAsc.slice(0, 13).map(s => s.midi), 0.16);
+        });
+        stage.querySelector('#chromPacerBtn').addEventListener('click', () => {
+          if (gymState.pacerRunning) {
+            stopAllPacers();
+            renderScalesLab(stage);
+            return;
+          }
+          startStepPacer(cPath.allSteps.length, (idx) => {
+            const st = cPath.allSteps[idx];
+            AUG.audio.playMidi(st.midi, null, 0.36, 0.24);
+            const host = stage.querySelector('#chromSvgHost');
+            const lbl = stage.querySelector('#chromStepLabel');
+            const badge = stage.querySelector('#chromShiftBadge');
+            if (host) {
+              host.innerHTML = renderChromaticNeckSvg(cPath, idx);
+              host.querySelectorAll('[data-chrom-midi]').forEach(el => el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.chromMidi))));
+            }
+            if (lbl) lbl.textContent = `${st.noteName} · ${st.strName} Fr ${st.fret} (Finger ${st.finger} · ${st.pick})`;
+            if (badge) {
+              const sm = shiftLabelMap[st.shiftTag];
+              badge.className = 'shift-pill ' + sm.cls;
+              badge.textContent = sm.text;
+            }
+          });
+          const btn = stage.querySelector('#chromPacerBtn');
+          if (btn) btn.innerHTML = `${AUG.icon('stop', 13)} Stop Live Guide`;
+        });
+      };
+    } else if (gymState.scaleStage === 'boxes') {
+      const effectiveBoxNum = gymState.boxMode === 'inposition'
+        ? T.findBoxNumAtFret('major', gymState.boxKey, gymState.boxAnchorFret, false)
+        : gymState.boxNum;
+      const chart = T.buildModeBoxChart('major', gymState.boxKey, effectiveBoxNum, false);
+      const seq = T.buildBoxSequence(chart, gymState.boxPattern);
+      const curDot = gymState.pacerStepIdx >= 0 ? seq[gymState.pacerStepIdx % seq.length] : null;
+      const activeKey = curDot ? `${curDot.strIdx}-${curDot.row}` : null;
+
+      const seqLabels = {
+        stepwise: 'Stepwise (Up & Down)',
+        triad: 'Primary-Color Triads (1-3-5)',
+        thirds: 'Broken 3rds (1-3, 2-4, 3-5...)',
+        groups4: 'Melodic Groups of 4',
+        pendulum: 'Root Pivot Pendulum (1-2-1-3...)'
+      };
+
+      const boxChoices = Array.from({ length: 12 }, (_, i) => T.buildModeBoxChart('major', gymState.boxKey, i + 1, false))
+        .filter(c => gymState.boxFilter === 'all' || String(c.shiftCount) === gymState.boxFilter);
+
+      body = `
+        <div class="grid-2">
+          <div class="card card-elevated">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0 0 3px;">${AUG.icon('grid', 16)} ${gymState.boxKey} Major · Box ${chart.boxNum}</h3>
+                <span class="mode-fret-span">Frets ${chart.startFret}–${chart.endFret} · ${chart.shiftTag}</span>
+              </div>
+              <span class="shift-pill shift-${chart.shiftCount}">${chart.shiftCount === 0 ? '0 Shifts Core' : chart.shiftCount + ' Shift(s)'}</span>
+            </div>
+
+            <div id="majBoxSvgHost" style="padding:8px 0;">
+              ${AUG.diagrams.renderModeBoxSvg(chart, gymState.boxLabel, true, { activeDotKey: activeKey, maxWidth: '250px' })}
+            </div>
+
+            <div class="live-beat-pacer" style="margin:10px 0;">
+              <div class="pacer-main-pill">
+                <small>${seqLabels[gymState.boxPattern]}</small>
+                <strong id="majStepLabel">${curDot ? `${curDot.noteName} · Degree ${curDot.degLabel} (${curDot.meta.name}) · Finger ${curDot.finger} · Fret ${curDot.actualFret}` : `${seq.length} Notes in Pattern — Ready to pace`}</strong>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn-primary btn-sm" id="majPacerBtn">${gymState.pacerRunning ? `${AUG.icon('stop', 13)} Stop Pacer` : `${AUG.icon('play', 13)} Follow Live Pacer`}</button>
+              <button class="btn-secondary btn-sm" id="majHearTriadBtn">${AUG.icon('chord', 13)} Hear 1-3-5 Triad</button>
+              <button class="btn-ghost btn-sm" id="majNextBoxBtn">Next Box ${AUG.icon('arrowRight', 13)}</button>
+            </div>
+          </div>
+
+          <div class="card card-elevated">
+            <h3 style="margin:0 0 10px;">${AUG.icon('sliders', 16)} Configure Fretboard Training Way</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <label class="ctrl-label"><span>Training Approach</span>
+                <select id="mbModeSel">
+                  <option value="boxes" ${gymState.boxMode === 'boxes' ? 'selected' : ''}>1 Key Across All 12 Boxes (Neck Freedom)</option>
+                  <option value="inposition" ${gymState.boxMode === 'inposition' ? 'selected' : ''}>1 Fret Zone, Switch Keys (In-Position Agility)</option>
+                </select>
+              </label>
+              <label class="ctrl-label"><span>Key</span>
+                <select id="mbTrainKey">${T.CIRCLE_OF_FIFTHS.map(c => `<option value="${c.key}" ${gymState.boxKey === c.key ? 'selected' : ''}>${c.key} Major</option>`).join('')}</select>
+              </label>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              ${gymState.boxMode === 'boxes' ? `
+                <label class="ctrl-label"><span>Box #</span>
+                  <select id="mbTrainBox">
+                    ${boxChoices.map(c => `<option value="${c.boxNum}" ${effectiveBoxNum === c.boxNum ? 'selected' : ''}>Box ${c.boxNum} (Fr ${c.startFret}-${c.endFret} · ${c.shiftCount} sh)</option>`).join('')}
+                  </select>
+                </label>
+                <label class="ctrl-label"><span>Shift Level</span>
+                  <select id="mbFilterLvl">
+                    <option value="all" ${gymState.boxFilter === 'all' ? 'selected' : ''}>All 12 Boxes</option>
+                    <option value="0" ${gymState.boxFilter === '0' ? 'selected' : ''}>Level 1: 0 Shifts (Boxes 3 &amp; 10)</option>
+                    <option value="1" ${gymState.boxFilter === '1' ? 'selected' : ''}>Level 2: 1 Shift Only</option>
+                    <option value="2" ${gymState.boxFilter === '2' ? 'selected' : ''}>Level 3: 2 Shifts</option>
+                  </select>
+                </label>
+              ` : `
+                <label class="ctrl-label"><span>Locked Fret Window</span>
+                  <select id="mbAnchorSel">
+                    ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(f => `<option value="${f}" ${gymState.boxAnchorFret === f ? 'selected' : ''}>Frets ${f}–${f + 4}</option>`).join('')}
+                  </select>
+                </label>
+              `}
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+              <label class="ctrl-label"><span>Sequence Pattern</span>
+                <select id="mbPatSel">
+                  ${Object.entries(seqLabels).map(([k, v]) => `<option value="${k}" ${gymState.boxPattern === k ? 'selected' : ''}>${v}</option>`).join('')}
+                </select>
+              </label>
+              <label class="ctrl-label"><span>Dot Labels</span>
+                <select id="mbLabSel">
+                  <option value="degrees" ${gymState.boxLabel === 'degrees' ? 'selected' : ''}>Degrees (1–7)</option>
+                  <option value="fingers" ${gymState.boxLabel === 'fingers' ? 'selected' : ''}>Fingers (1–4)</option>
+                  <option value="notes" ${gymState.boxLabel === 'notes' ? 'selected' : ''}>Note Names</option>
+                  <option value="color" ${gymState.boxLabel === 'color' ? 'selected' : ''}>Rainbow Colors Only</option>
+                </select>
+              </label>
+            </div>
+
+            <div style="padding:12px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary);">
+              <strong style="color:var(--accent-bright);display:block;margin-bottom:4px;">Scotty’s Drill Blueprint:</strong>
+              ${gymState.boxMode === 'boxes'
+                ? 'Start with <strong>0-Shift Boxes 3 &amp; 10</strong> using <em>Root Pendulum</em> and <em>Primary-Color Triads</em> so your ear locks Red (1), Yellow (3), and Blue (5) before moving to 1-Shift shapes.'
+                : `You are locked to <strong>Frets ${gymState.boxAnchorFret}–${gymState.boxAnchorFret + 4}</strong>! Switch Key above (e.g. G -&gt; C -&gt; D) and watch Box numbers shift automatically (currently <strong>Box ${chart.boxNum}</strong>) without sliding your hand.`}
+            </div>
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        const bindSel = (sel, key, cast) => {
+          const el = stage.querySelector(sel);
+          if (el) el.addEventListener('change', e => { stopAllPacers(); gymState[key] = cast ? cast(e.target.value) : e.target.value; renderScalesLab(stage); });
+        };
+        bindSel('#mbModeSel', 'boxMode');
+        bindSel('#mbTrainKey', 'boxKey');
+        bindSel('#mbTrainBox', 'boxNum', Number);
+        bindSel('#mbFilterLvl', 'boxFilter');
+        bindSel('#mbAnchorSel', 'boxAnchorFret', Number);
+        bindSel('#mbPatSel', 'boxPattern');
+        bindSel('#mbLabSel', 'boxLabel');
+
+        stage.querySelectorAll('#majBoxSvgHost [data-play-midi]').forEach(el => {
+          el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.playMidi)));
+        });
+        stage.querySelector('#majHearTriadBtn').addEventListener('click', () => {
+          const tNotes = T.buildBoxSequence(chart, 'triad').slice(0, 4).map(d => d.midi);
+          AUG.audio.playChordMidis(tNotes, true);
+        });
+        stage.querySelector('#majNextBoxBtn').addEventListener('click', () => {
+          stopAllPacers();
+          if (gymState.boxMode === 'inposition') {
+            const keys = ['C', 'G', 'D', 'A', 'E', 'F', 'Bb'];
+            gymState.boxKey = keys[(keys.indexOf(gymState.boxKey) + 1) % keys.length];
+          } else {
+            gymState.boxNum = (gymState.boxNum % 12) + 1;
+          }
+          renderScalesLab(stage);
+        });
+        stage.querySelector('#majPacerBtn').addEventListener('click', () => {
+          if (gymState.pacerRunning) {
+            stopAllPacers();
+            renderScalesLab(stage);
+            return;
+          }
+          startStepPacer(seq.length, (idx) => {
+            const d = seq[idx];
+            AUG.audio.playMidi(d.midi, null, 0.42, 0.24);
+            const host = stage.querySelector('#majBoxSvgHost');
+            const lbl = stage.querySelector('#majStepLabel');
+            if (host) {
+              host.innerHTML = AUG.diagrams.renderModeBoxSvg(chart, gymState.boxLabel, true, { activeDotKey: `${d.strIdx}-${d.row}`, maxWidth: '250px' });
+              host.querySelectorAll('[data-play-midi]').forEach(el => el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.playMidi))));
+            }
+            if (lbl) lbl.textContent = `${d.noteName} · Degree ${d.degLabel} (${d.meta.name}) · Finger ${d.finger} · Fret ${d.actualFret}`;
+          });
+          const btn = stage.querySelector('#majPacerBtn');
+          if (btn) btn.innerHTML = `${AUG.icon('stop', 13)} Stop Pacer`;
+        });
+      };
+    } else if (gymState.scaleStage === 'horizontal') {
+      const hPath = T.buildHorizontalScalePath(gymState.horizMode, gymState.horizKey, gymState.horizString);
+      const curNode = gymState.pacerStepIdx >= 0 ? hPath.notes[gymState.pacerStepIdx % hPath.notes.length] : null;
+      const frets = Array.from({ length: 16 }, (_, i) => i);
+
+      body = `
+        <div class="card card-elevated">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0 0 4px;">${AUG.icon('ruler', 16)} Single-String W-W-H Linear Explorer &amp; Octave Bridges</h3>
+              <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">Break out of vertical boxes! See the exact Whole (<code>W = 2f</code>) and Half (<code>H = 1f</code>) steps along one string, then learn the <strong>G–B Octave Exception</strong>.</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <label class="ctrl-label"><span>Key</span>
+                <select id="hzKeySel">${T.CIRCLE_OF_FIFTHS.map(c => `<option value="${c.key}" ${gymState.horizKey === c.key ? 'selected' : ''}>${c.key}</option>`).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>Mode</span>
+                <select id="hzModeSel">${T.DIATONIC_MODES.map(m => `<option value="${m.id}" ${gymState.horizMode === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>String</span>
+                <select id="hzStrSel">${[6,5,4,3,2,1].map(sn => { const so = T.STRINGS.find(x => x.num === sn); return `<option value="${sn}" ${gymState.horizString === sn ? 'selected' : ''}>String ${sn} (${so.name})</option>`; }).join('')}</select>
+              </label>
+            </div>
+          </div>
+
+          <div class="horiz-string-strip" id="horizStripHost">
+            ${frets.map(f => {
+              const n = hPath.notes.find(x => x.fret === f);
+              const isAct = curNode && curNode.fret === f;
+              return `<div class="horiz-fret-slot ${n ? 'has-note' : ''} ${isAct ? 'active-step' : ''}">
+                <span class="horiz-fret-num">${f === 0 ? 'Open' : f}</span>
+                ${n ? `<button class="degree-chip ${n.meta.cls} horiz-note-btn" data-hz-midi="${n.midi}" title="${n.noteName} (${n.degLabel})">${n.degLabel}<small style="font-size:9px;margin-left:2px;">${n.noteName}</small></button>
+                ${n.stepLabel ? `<span class="step-gap-tag ${n.stepLabel === 'H' ? 'is-half' : ''}">${n.stepLabel}</span>` : ''}` : '<span class="horiz-empty-dot">·</span>'}
+              </div>`;
+            }).join('')}
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0;">
+            <button class="btn-primary btn-sm" id="hzPacerBtn">${gymState.pacerRunning ? `${AUG.icon('stop', 13)} Stop Linear Walk` : `${AUG.icon('play', 13)} Pace String ${gymState.horizString} Linearly`}</button>
+            <button class="btn-secondary btn-sm" id="hzPlayAllBtn">${AUG.icon('volume', 13)} Sweep String Notes</button>
+          </div>
+
+          <div class="grid-2" style="margin-top:8px;">
+            <div style="padding:12px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary);">
+              <strong style="color:var(--accent-bright);">Normal Octave Rule (E-&gt;D &amp; A-&gt;G):</strong><br/>Skip 1 string down (towards thin strings) and move <strong>+2 Frets Right</strong>. Example: Low E Fret 5 (A) = D String Fret 7 (A).
+            </div>
+            <div style="padding:12px;border-radius:10px;background:var(--bg-inset);border:1px solid rgba(56,189,248,0.35);font-size:12.5px;color:var(--text-secondary);">
+              <strong style="color:var(--info);">G–B Tuning Warp Rule (D-&gt;B &amp; G-&gt;e):</strong><br/>Crossing the G–B Major 3rd tuning shifts octaves <strong>+3 Frets Right</strong>! Example: D String Fret 7 (A) = B String Fret 10 (A).
+            </div>
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        const bindH = (sel, key, cast) => stage.querySelector(sel).addEventListener('change', e => { stopAllPacers(); gymState[key] = cast ? cast(e.target.value) : e.target.value; renderScalesLab(stage); });
+        bindH('#hzKeySel', 'horizKey');
+        bindH('#hzModeSel', 'horizMode');
+        bindH('#hzStrSel', 'horizString', Number);
+        stage.querySelectorAll('[data-hz-midi]').forEach(b => b.addEventListener('click', () => AUG.audio.playMidi(Number(b.dataset.hzMidi))));
+        stage.querySelector('#hzPlayAllBtn').addEventListener('click', () => AUG.audio.playScaleMidis(hPath.notes.map(n => n.midi), 0.18));
+        stage.querySelector('#hzPacerBtn').addEventListener('click', () => {
+          if (gymState.pacerRunning) { stopAllPacers(); renderScalesLab(stage); return; }
+          startStepPacer(hPath.notes.length, (idx) => {
+            const n = hPath.notes[idx];
+            AUG.audio.playMidi(n.midi, null, 0.4, 0.25);
+            const slots = stage.querySelectorAll('.horiz-fret-slot');
+            slots.forEach((sl, i) => sl.classList.toggle('active-step', i === n.fret));
+          });
+          const btn = stage.querySelector('#hzPacerBtn');
+          if (btn) btn.innerHTML = `${AUG.icon('stop', 13)} Stop Linear Walk`;
+        });
+      };
+    } else {
+      // Stage 4: Fretboard IQ Challenge (Masked Dots)
+      const chart = T.buildModeBoxChart('major', gymState.iqKey, gymState.iqBoxNum, false);
+      if (!gymState.iqTargetDeg) pickFretboardIQTarget(chart);
+      const t = gymState.iqTargetDeg;
+      const doneAll = gymState.iqFoundKeys.size >= t.expectedKeys.length;
+
+      body = `
+        <div class="stat-bar">
+          <div class="stat-box"><small>IQ Score</small><strong>${gymState.iqScore} / ${gymState.iqTotal}</strong></div>
+          <div class="stat-box"><small>Found in Box</small><strong>${gymState.iqFoundKeys.size} / ${t.expectedKeys.length}</strong></div>
+          <div class="stat-box" style="flex:1;"><small>Fretboard Target (Colors Only — Text Masked)</small><strong>${t.prompt}</strong></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card card-elevated" style="text-align:center;" id="iqSvgHost">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${gymState.iqKey} Major · Box ${gymState.iqBoxNum} (Frets ${chart.startFret}–${chart.endFret})</div>
+            ${AUG.diagrams.renderModeBoxSvg(chart, 'color', false, { selectable: true, targetDotKeys: gymState.iqFoundKeys, maxWidth: '260px' })}
+          </div>
+          <div class="card card-elevated">
+            <h3>${AUG.icon('target', 16)} Blind Rainbow Comprehension</h3>
+            <p style="font-size:13px;color:var(--text-secondary);">In Lesson 15, Scotty warns against needing text labels to see harmony. Use the <strong>Rainbow Color &amp; Box Geometry</strong> to click every instance of the requested interval!</p>
+            <div style="padding:12px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);font-weight:700;color:var(--accent-bright);margin:12px 0;">${gymState.iqMsg}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+              <label class="ctrl-label"><span>Key</span>
+                <select id="iqKeySel">${['C', 'G', 'D', 'A', 'F'].map(k => `<option value="${k}" ${gymState.iqKey === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>Box #</span>
+                <select id="iqBoxSel">${[1, 3, 5, 8, 10].map(b => `<option value="${b}" ${gymState.iqBoxNum === b ? 'selected' : ''}>Box ${b}</option>`).join('')}</select>
+              </label>
+            </div>
+            <button class="btn-primary btn-sm" id="iqNextBtn">${doneAll ? 'Next Target' : 'New Random Target'} ${AUG.icon('arrowRight', 13)}</button>
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        const resetTarget = () => {
+          const ch = T.buildModeBoxChart('major', gymState.iqKey, gymState.iqBoxNum, false);
+          pickFretboardIQTarget(ch);
+          renderScalesLab(stage);
+        };
+        stage.querySelector('#iqKeySel').addEventListener('change', e => { gymState.iqKey = e.target.value; resetTarget(); });
+        stage.querySelector('#iqBoxSel').addEventListener('change', e => { gymState.iqBoxNum = Number(e.target.value); resetTarget(); });
+        stage.querySelector('#iqNextBtn').addEventListener('click', resetTarget);
+
+        stage.querySelectorAll('[data-box-dot]').forEach(el => {
+          el.addEventListener('click', () => {
+            const [dotKey, degLabel, noteName, , , midiStr] = el.dataset.boxDot.split('|');
+            AUG.audio.playMidi(Number(midiStr));
+            if (degLabel === t.label) {
+              if (!gymState.iqFoundKeys.has(dotKey)) {
+                gymState.iqFoundKeys.add(dotKey);
+                gymState.iqScore++;
+                gymState.iqTotal++;
+                gymState.iqMsg = `Found ${noteName} (${degLabel})! ${gymState.iqFoundKeys.size === t.expectedKeys.length ? 'All instances found!' : 'Find remaining ' + (t.expectedKeys.length - gymState.iqFoundKeys.size) + '.'}`;
+              }
+            } else {
+              gymState.iqTotal++;
+              gymState.iqMsg = `That is ${noteName} (Degree ${degLabel}), looking for ${t.label} (${t.name}).`;
+            }
+            renderScalesLab(stage);
+          });
+        });
+      };
+    }
+
+    stage.innerHTML = subNav + body;
+    stage.querySelectorAll('[data-scale-stage]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopAllPacers();
+        gymState.scaleStage = btn.dataset.scaleStage;
+        renderScalesLab(stage);
+      });
+    });
+    postBind();
+  }
+
+  function pickFretboardIQTarget(chart) {
+    const targets = [
+      { label: '1', name: 'Red Tonic Root (1)' },
+      { label: '3', name: 'Yellow Major 3rd (3)' },
+      { label: '5', name: 'Blue Perfect 5th (5)' },
+      { label: '7', name: 'Violet Major 7th (7)' }
+    ];
+    const chosen = targets[Math.floor(Math.random() * targets.length)];
+    const expectedKeys = chart.dotsByString.flat().filter(d => d.degLabel === chosen.label).map(d => `${d.strIdx}-${d.row}`);
+    gymState.iqTargetDeg = { ...chosen, expectedKeys, prompt: `Find ALL ${expectedKeys.length}x ${chosen.name}` };
+    gymState.iqFoundKeys = new Set();
+    gymState.iqMsg = `Click all ${expectedKeys.length} dots matching ${chosen.name}.`;
+  }
+
+  // =========================================================
+  // B. MODE & JAM TRACKER GYM (Lessons 17-19, pp. 34-39)
+  // =========================================================
+  function pickModeEarQ() {
+    const T = AUG.theory;
+    const pool = T.DIATONIC_MODES.slice(0, 6); // Ionian..Aeolian
+    const target = pool[Math.floor(Math.random() * pool.length)];
+    gymState.modeEarQ = { target, rootMidi: 45, answered: false }; // A2 pedal
+  }
+
+  function renderModesGym(stage) {
+    const T = AUG.theory;
+    const subNav = `
+      <div class="sequence-pill-bar" style="margin-bottom:14px;">
+        <button class="gym-tab ${gymState.modeDrill === 'colorshift' ? 'active' : ''}" data-mdrill="colorshift">A. Fixed Box, Rotating Red Root (p. 38)</button>
+        <button class="gym-tab ${gymState.modeDrill === 'morph' ? 'active' : ''}" data-mdrill="morph">B. Parallel 1-Note Morph Over Drone</button>
+        <button class="gym-tab ${gymState.modeDrill === 'jamtracker' ? 'active' : ''}" data-mdrill="jamtracker">C. Live Chord-Changes Solo Tracker (p. 39)</button>
+        <button class="gym-tab ${gymState.modeDrill === 'earquiz' ? 'active' : ''}" data-mdrill="earquiz">D. Modal Drone Ear Quiz</button>
+      </div>
+    `;
+
+    let body = '';
+    let postBind = () => {};
+
+    if (gymState.modeDrill === 'colorshift') {
+      const chart = T.buildModeBoxChart(gymState.mjModeId, gymState.mjParentKey, gymState.mjBoxNum, true);
+      const modeButtons = T.DIATONIC_MODES.map(m => {
+        const ch = T.buildModeBoxChart(m.id, gymState.mjParentKey, gymState.mjBoxNum, true);
+        return `<button class="key-btn ${gymState.mjModeId === m.id ? 'active' : ''}" data-mj-mode="${m.id}">${m.roman} · ${ch.modeRootName} ${m.name}</button>`;
+      }).join('');
+
+      body = `
+        <div class="grid-2">
+          <div class="card card-elevated" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>${chart.modeRootName} ${chart.mode.name} (${chart.mode.roman}) · Box ${chart.boxNum}</strong>
+              <span class="shift-pill shift-${chart.shiftCount}">Parent: ${chart.parentRootName} Maj · Fr ${chart.startFret}–${chart.endFret}</span>
+            </div>
+            <div id="mjSvgHost">${AUG.diagrams.renderModeBoxSvg(chart, gymState.mjLabel, true, { maxWidth: '250px' })}</div>
+            <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
+              <button class="btn-primary btn-sm" id="mjHearDroneBtn">${AUG.icon('volume', 13)} Hear Over ${chart.modeRootName} Bass Drone</button>
+              <button class="btn-secondary btn-sm" id="mjCycleBtn">${gymState.pacerRunning ? `${AUG.icon('stop', 13)} Stop Auto-Rotate` : `${AUG.icon('play', 13)} Auto-Rotate Modes`}</button>
+            </div>
+          </div>
+
+          <div class="card card-elevated">
+            <h3>${AUG.icon('grid', 16)} 7 Modes, 1 Finger Pattern Drill</h3>
+            <p style="font-size:12.5px;color:var(--text-secondary);">Parent Major <strong>${gymState.mjParentKey}</strong> in <strong>Box ${gymState.mjBoxNum}</strong> stays anchored at <strong>Frets ${chart.startFret}–${chart.endFret}</strong>. Click any Mode below and watch ONLY the Rainbow Degree Colors shift around the new chord root!</p>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px;">${modeButtons}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <label class="ctrl-label"><span>Parent Key</span>
+                <select id="mjPKeySel">${T.CIRCLE_OF_FIFTHS.map(c => `<option value="${c.key}" ${gymState.mjParentKey === c.key ? 'selected' : ''}>${c.key}</option>`).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>Box #</span>
+                <select id="mjBoxSel">${Array.from({length:12},(_,i)=>i+1).map(b => `<option value="${b}" ${gymState.mjBoxNum === b ? 'selected' : ''}>Box ${b}</option>`).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>Labels</span>
+                <select id="mjLabSel">
+                  <option value="degrees" ${gymState.mjLabel === 'degrees' ? 'selected' : ''}>Degrees</option>
+                  <option value="fingers" ${gymState.mjLabel === 'fingers' ? 'selected' : ''}>Fingers (1–4)</option>
+                  <option value="notes" ${gymState.mjLabel === 'notes' ? 'selected' : ''}>Notes</option>
+                </select>
+              </label>
+            </div>
+            <div style="padding:11px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);font-size:12.5px;">
+              <strong>Target Focus for ${chart.modeRootName} ${chart.mode.name}:</strong>
+              <span style="color:var(--accent-bright);"> ${chart.mode.charNote}</span> · Embedded Triad: <strong>${chart.mode.chordQual}</strong>
+            </div>
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        stage.querySelectorAll('[data-mj-mode]').forEach(b => b.addEventListener('click', () => { gymState.mjModeId = b.dataset.mjMode; renderModesGym(stage); }));
+        stage.querySelector('#mjPKeySel').addEventListener('change', e => { gymState.mjParentKey = e.target.value; renderModesGym(stage); });
+        stage.querySelector('#mjBoxSel').addEventListener('change', e => { gymState.mjBoxNum = Number(e.target.value); renderModesGym(stage); });
+        stage.querySelector('#mjLabSel').addEventListener('change', e => { gymState.mjLabel = e.target.value; renderModesGym(stage); });
+        stage.querySelectorAll('[data-play-midi]').forEach(el => el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.playMidi))));
+        stage.querySelector('#mjHearDroneBtn').addEventListener('click', () => {
+          const droneMidi = 48 + T.noteToPc(chart.modeRootName) - 12;
+          AUG.audio.playDroneNote(droneMidi, 4.5, 0.16);
+          AUG.audio.playScaleMidis(chart.allMidis.slice(0, 9), 0.22);
+        });
+        stage.querySelector('#mjCycleBtn').addEventListener('click', () => {
+          if (gymState.pacerRunning) { stopAllPacers(); renderModesGym(stage); return; }
+          startStepPacer(7, (idx) => {
+            gymState.mjModeId = T.DIATONIC_MODES[idx].id;
+            const cNext = T.buildModeBoxChart(gymState.mjModeId, gymState.mjParentKey, gymState.mjBoxNum, true);
+            AUG.audio.playDroneNote(48 + T.noteToPc(cNext.modeRootName) - 12, 2.5, 0.14);
+            renderModesGym(stage);
+          });
+        });
+      };
+    } else if (gymState.modeDrill === 'morph') {
+      const brightToDark = ['lydian', 'major', 'mixolydian', 'dorian', 'aeolian', 'phrygian', 'locrian'];
+      const cmp = T.getParallelMorphComparison(gymState.morphFromId, gymState.morphToId, gymState.morphTonic, gymState.morphAnchorFret);
+
+      body = `
+        <div class="grid-2">
+          <div class="card card-elevated" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>${gymState.morphTonic} ${cmp.chartTo.mode.name} (vs ${cmp.chartFrom.mode.name})</strong>
+              <span class="morph-delta-badge">${cmp.changedDegrees.length ? `${cmp.changedDegrees.length} Degree Changed` : 'Identical (Compare Diff Mode)'}</span>
+            </div>
+            <div id="morphSvgHost">
+              ${AUG.diagrams.renderModeBoxSvg(cmp.chartTo, 'degrees', true, { changedKeys: cmp.changedKeys, ghostDots: cmp.ghostDots, maxWidth: '250px' })}
+            </div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">
+              Dashed hollow ring = previous ${cmp.chartFrom.mode.name} note · Cyan ring = shifted ${cmp.chartTo.mode.name} fret
+            </div>
+          </div>
+
+          <div class="card card-elevated">
+            <h3>${AUG.icon('sliders', 16)} Parallel 1-Note Morph Over ${gymState.morphTonic} Drone</h3>
+            <p style="font-size:12.5px;color:var(--text-secondary);">Step from <strong>Brightest (#4 Lydian)</strong> to <strong>Darkest (b5 Locrian)</strong> holding the SAME Tonic and fret zone (<code>Frets ${cmp.chartTo.startFret}–${cmp.chartTo.endFret}</code>). Only ONE or TWO notes move by 1 fret!</p>
+
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;">
+              ${brightToDark.map(id => {
+                const m = T.DIATONIC_MODES.find(x => x.id === id);
+                return `<button class="key-btn ${gymState.morphToId === id ? 'active' : ''}" data-morph-to="${id}">${m.name}</button>`;
+              }).join('')}
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <label class="ctrl-label"><span>Locked Tonic</span>
+                <select id="mpTonicSel">${['A', 'G', 'C', 'D', 'E'].map(k => `<option value="${k}" ${gymState.morphTonic === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>Compare Against</span>
+                <select id="mpFromSel">${brightToDark.map(id => { const m = T.DIATONIC_MODES.find(x => x.id === id); return `<option value="${id}" ${gymState.morphFromId === id ? 'selected' : ''}>${m.name}</option>`; }).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>Fret Zone</span>
+                <select id="mpFretSel">${[1, 3, 4, 5, 7].map(f => `<option value="${f}" ${gymState.morphAnchorFret === f ? 'selected' : ''}>Fr ${f}–${f+4}</option>`).join('')}</select>
+              </label>
+            </div>
+
+            <div style="padding:11px;border-radius:10px;background:var(--bg-inset);border:1px solid var(--border-subtle);margin-bottom:12px;font-size:12.5px;">
+              ${cmp.changedDegrees.length
+                ? cmp.changedDegrees.map(cd => `<div><strong>${cd.from} -&gt; ${cd.to}</strong> <span style="color:var(--info);">(${cd.dir})</span></div>`).join('')
+                : '<span style="color:var(--text-muted);">Pick a different "Target" mode button above to see the 1-fret morph!</span>'}
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn-primary btn-sm" id="mpHearBtn">${AUG.icon('volume', 13)} Play ${gymState.morphTonic} Drone + Morph Scale</button>
+              <button class="btn-secondary btn-sm" id="mpStopDroneBtn">${AUG.icon('stop', 13)} Stop Drone</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        stage.querySelectorAll('[data-morph-to]').forEach(b => b.addEventListener('click', () => { gymState.morphToId = b.dataset.morphTo; renderModesGym(stage); }));
+        stage.querySelector('#mpTonicSel').addEventListener('change', e => { gymState.morphTonic = e.target.value; renderModesGym(stage); });
+        stage.querySelector('#mpFromSel').addEventListener('change', e => { gymState.morphFromId = e.target.value; renderModesGym(stage); });
+        stage.querySelector('#mpFretSel').addEventListener('change', e => { gymState.morphAnchorFret = Number(e.target.value); renderModesGym(stage); });
+        stage.querySelectorAll('[data-play-midi]').forEach(el => el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.playMidi))));
+        stage.querySelector('#mpHearBtn').addEventListener('click', () => {
+          AUG.audio.playDroneNote(48 + T.noteToPc(gymState.morphTonic) - 12, 5.5, 0.17);
+          AUG.audio.playScaleMidis(cmp.chartTo.allMidis.slice(0, 9), 0.22);
+        });
+        stage.querySelector('#mpStopDroneBtn').addEventListener('click', () => AUG.audio.stopDrone());
+      };
+    } else if (gymState.modeDrill === 'jamtracker') {
+      const activeModeId = getJamModeForChord(gymState.liveJamChord);
+      const chart = T.buildModeBoxChart(activeModeId, gymState.jamKey, gymState.jamBoxNum, true);
+      const isPlaying = AUG.audio.getState().isPlaying && AUG.audio.getState().jamTrack !== 'off';
+
+      body = `
+        <div class="grid-2">
+          <div class="card card-elevated" style="text-align:center;" id="gymLiveJamCard">
+            <div class="jam-live-banner ${gymState.liveJamChord ? 'is-live' : ''}">
+              <span>LIVE CHORD &amp; TARGET MODE</span>
+              <strong id="ljChordBanner">${gymState.liveJamChord ? `${gymState.liveJamChord.label} · ${chart.modeRootName} ${chart.mode.name} (${chart.mode.charNote})` : `${gymState.jamKey} ${chart.mode.name} (Press Start Jam Tracker)`}</strong>
+            </div>
+            <div id="ljBoxSvgHost" style="margin:10px 0;">
+              ${AUG.diagrams.renderModeBoxSvg(chart, 'degrees', true, { maxWidth: '250px' })}
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);">Parent Key <strong>${gymState.jamKey}</strong> locked in <strong>Box ${gymState.jamBoxNum} (Fr ${chart.startFret}–${chart.endFret})</strong> — watch Red (1) &amp; White Triads chase the chord!</div>
+          </div>
+
+          <div class="card card-elevated">
+            <h3>${AUG.icon('waveform', 16)} Lesson 19 Chord-Changes Mode Tracker (p. 39)</h3>
+            <p style="font-size:12.5px;color:var(--text-secondary);">When the backing track switches chords, this live diagram <strong>keeps the physical box static</strong> and instantly rotates your Red Root &amp; White Triad target notes!</p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;">
+              <label class="ctrl-label"><span>Mode Jam Track</span>
+                <select id="ljProgSel">
+                  <option value="prog1" ${gymState.jamProg === 'prog1' ? 'selected' : ''}>Prog 1: I -&gt; IV (Ionian &lt;-&gt; Lydian)</option>
+                  <option value="prog2" ${gymState.jamProg === 'prog2' ? 'selected' : ''}>Prog 2: I -&gt; V (Ionian &lt;-&gt; Mixolydian)</option>
+                  <option value="prog3" ${gymState.jamProg === 'prog3' ? 'selected' : ''}>Prog 3: I -&gt; vi (Ionian &lt;-&gt; Aeolian)</option>
+                  <option value="prog4" ${gymState.jamProg === 'prog4' ? 'selected' : ''}>Prog 4: vi -&gt; ii (Aeolian &lt;-&gt; Dorian)</option>
+                </select>
+              </label>
+              <label class="ctrl-label"><span>Parent Key</span>
+                <select id="ljKeySel">${['A', 'G', 'C', 'D', 'E'].map(k => `<option value="${k}" ${gymState.jamKey === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+              </label>
+              <label class="ctrl-label"><span>Neck Box #</span>
+                <select id="ljBoxSel">${[1, 3, 5, 8, 10].map(b => `<option value="${b}" ${gymState.jamBoxNum === b ? 'selected' : ''}>Box ${b}</option>`).join('')}</select>
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <button class="btn-primary btn-sm" id="ljToggleBtn">${isPlaying ? `${AUG.icon('stop', 13)} Stop Jam Tracker` : `${AUG.icon('play', 13)} Start Jam Tracker`}</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        const syncTransport = () => {
+          AUG.audio.setJamKey(gymState.jamKey);
+          AUG.audio.setJamTrack(gymState.jamProg);
+          const jtSel = document.getElementById('jamTrackSelect');
+          const jkSel = document.getElementById('jamKeySelect');
+          if (jtSel) jtSel.value = gymState.jamProg;
+          if (jkSel) jkSel.value = gymState.jamKey;
+        };
+        stage.querySelector('#ljProgSel').addEventListener('change', e => { gymState.jamProg = e.target.value; syncTransport(); renderModesGym(stage); });
+        stage.querySelector('#ljKeySel').addEventListener('change', e => { gymState.jamKey = e.target.value; syncTransport(); renderModesGym(stage); });
+        stage.querySelector('#ljBoxSel').addEventListener('change', e => { gymState.jamBoxNum = Number(e.target.value); renderModesGym(stage); });
+        stage.querySelectorAll('[data-play-midi]').forEach(el => el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.playMidi))));
+        stage.querySelector('#ljToggleBtn').addEventListener('click', () => {
+          syncTransport();
+          if (AUG.app) AUG.app.toggleDrums();
+          renderModesGym(stage);
+        });
+      };
+    } else {
+      // Drill D: Modal Drone Ear Quiz
+      if (!gymState.modeEarQ) pickModeEarQ();
+      const q = gymState.modeEarQ;
+      const choices = T.DIATONIC_MODES.slice(0, 6);
+
+      body = `
+        <div class="stat-bar">
+          <div class="stat-box"><small>Modal Ear Accuracy</small><strong>${gymState.modeEarScore} / ${gymState.modeEarTotal}</strong></div>
+          <div class="stat-box" style="flex:1;"><small>Tonic Drone</small><strong>Locked to Low A2 — Hear the Mode Color against A!</strong></div>
+        </div>
+
+        <div class="card card-elevated">
+          <h3 style="margin:0 0 8px;">${AUG.icon('ear', 16)} Listen to the Scale Over the A2 Drone &amp; Name the Mode:</h3>
+          <p style="margin:0;color:var(--accent-bright);font-weight:700;">${gymState.modeEarMsg}</p>
+          <div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap;">
+            <button class="btn-primary btn-sm" id="mePlayBtn">${AUG.icon('volume', 13)} Play A2 Drone + Mode</button>
+            <button class="btn-secondary btn-sm" id="meNextBtn">Next Mystery Mode ${AUG.icon('arrowRight', 13)}</button>
+          </div>
+          <div class="quiz-options">
+            ${choices.map(m => `<button class="quiz-opt-btn" data-me-ans="${m.id}">${m.name} (${m.charNote})</button>`).join('')}
+          </div>
+        </div>
+      `;
+
+      postBind = () => {
+        stage.querySelector('#mePlayBtn').addEventListener('click', () => {
+          AUG.audio.playDroneNote(45, 4.2, 0.18);
+          const seqMidis = [...q.target.intervals, 12, ...q.target.intervals.slice().reverse()].map(iv => 57 + iv);
+          AUG.audio.playScaleMidis(seqMidis.slice(0, 9), 0.28);
+        });
+        stage.querySelector('#meNextBtn').addEventListener('click', () => {
+          AUG.audio.stopDrone();
+          pickModeEarQ();
+          gymState.modeEarMsg = 'Press "Play A2 Drone + Mode" to listen.';
+          renderModesGym(stage);
+        });
+        stage.querySelectorAll('[data-me-ans]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (q.answered) return;
+            q.answered = true;
+            gymState.modeEarTotal++;
+            if (btn.dataset.meAns === q.target.id) {
+              gymState.modeEarScore++;
+              gymState.modeEarMsg = `Correct — ${q.target.name} (${q.target.charNote})!`;
+            } else {
+              gymState.modeEarMsg = `Incorrect — It was ${q.target.name} (${q.target.charNote}).`;
+            }
+            renderModesGym(stage);
+          });
+        });
+      };
+    }
+
+    stage.innerHTML = subNav + body;
+    stage.querySelectorAll('[data-mdrill]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopAllPacers();
+        gymState.modeDrill = btn.dataset.mdrill;
+        renderModesGym(stage);
+      });
+    });
+    postBind();
+  }
+
+  function getJamModeForChord(chordObj) {
+    if (!chordObj || !chordObj.modeLabel) return 'major';
+    const lbl = chordObj.modeLabel.toLowerCase();
+    for (const m of AUG.theory.DIATONIC_MODES) {
+      if (lbl.includes(m.name.toLowerCase())) return m.id;
+    }
+    return 'major';
+  }
+
+  // Keep Live Jam Tracker synchronized when bottom audio transport switches bars
+  if (AUG.audio && AUG.audio.onJamChord) {
+    AUG.audio.onJamChord((chordObj) => {
+      gymState.liveJamChord = chordObj;
+      if (gymState.activeTab !== 'modes_gym' || gymState.modeDrill !== 'jamtracker') return;
+      const svgHost = document.getElementById('ljBoxSvgHost');
+      const banner = document.getElementById('ljChordBanner');
+      if (!svgHost || !banner) return;
+      const activeModeId = getJamModeForChord(chordObj);
+      const chart = AUG.theory.buildModeBoxChart(activeModeId, gymState.jamKey, gymState.jamBoxNum, true);
+      svgHost.innerHTML = AUG.diagrams.renderModeBoxSvg(chart, 'degrees', true, { maxWidth: '250px' });
+      svgHost.querySelectorAll('[data-play-midi]').forEach(el => el.addEventListener('click', () => AUG.audio.playMidi(Number(el.dataset.playMidi))));
+      banner.textContent = chordObj
+        ? `${chordObj.label} · ${chart.modeRootName} ${chart.mode.name} (${chart.mode.charNote})`
+        : `${gymState.jamKey} ${chart.mode.name} (Stopped)`;
+    });
   }
 
   // =========================================================
@@ -699,12 +1605,20 @@
 
   AUG.exercises = {
     render,
+    stopAllPacers,
     openExam: (examType) => {
+      stopAllPacers();
       gymState.activeTab = 'exams';
       gymState.examType = examType;
     },
-    openTab: (tabId) => {
-      gymState.activeTab = tabId;
+    openTab: (tabId, opts = {}) => {
+      stopAllPacers();
+      gymState.activeTab = tabId || 'scales';
+      if (opts && typeof opts === 'object') {
+        Object.keys(opts).forEach(k => {
+          if (k in gymState) gymState[k] = opts[k];
+        });
+      }
     }
   };
 })();

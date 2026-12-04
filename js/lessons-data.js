@@ -79,7 +79,8 @@
         'Practice Index Shifts ascending and Pinky Shifts descending at Fret 5.'
       ],
       quickTools: [
-        { tool: 'fretboard', label: '6-Fret Chromatic Box', preset: { scale: 'chromatic', key: 'A', boxFret: 5 } }
+        { tool: 'fretboard', label: '6-Fret Chromatic Box', preset: { scaleId: 'chromatic', key: 'A', boxFret: 5 } },
+        { gymTab: 'scales', label: 'Train Chromatic Shifts (Gym)', preset: { scaleStage: 'chromatic', chromMode: 'diagonal', chromStartFret: 5 } }
       ]
     },
     {
@@ -349,8 +350,9 @@
         'Complete a 10-question Scale Formula Spelling drill in the Exercises Gym.'
       ],
       quickTools: [
-        { tool: 'fretboard', label: 'All 14 Must-Know Scales', preset: { scale: 'major', key: 'A' } },
-        { tool: 'slide-rule', label: 'Verify Scale Spellings', preset: { key: 'A' } }
+        { tool: 'fretboard', label: 'All 14 Must-Know Scales', preset: { scaleId: 'major', key: 'A' } },
+        { tool: 'slide-rule', label: 'Verify Scale Spellings', preset: { key: 'A' } },
+        { gymTab: 'scales', label: 'Linear W-W-H Scale Drill', preset: { scaleStage: 'horizontal', horizKey: 'A', horizMode: 'major' } }
       ]
     },
     {
@@ -374,7 +376,8 @@
       ],
       quickTools: [
         { tool: 'fretboard', label: 'Rainbow Color Fretboard', preset: { scaleId: 'major', key: 'C', boxFret: 7 } },
-        { tool: 'modes', label: '12 Scale/Mode Boxes (p. 30)', preset: { modeView: 'boxes', modeId: 'major', key: 'C' } }
+        { tool: 'modes', label: '12 Scale/Mode Boxes (p. 30)', preset: { modeView: 'boxes', modeId: 'major', key: 'C' } },
+        { gymTab: 'scales', label: '12-Box Pacer & IQ Drill', preset: { scaleStage: 'boxes', boxKey: 'C', boxNum: 3 } }
       ]
     },
     {
@@ -445,7 +448,8 @@
       ],
       quickTools: [
         { tool: 'slide-rule', label: '7 Modes Harmonization', preset: { key: 'G', harm: 'major' } },
-        { tool: 'modes', label: 'Mode Alignment & 12 Boxes (pp. 36–38)', preset: { modeView: 'alignment', key: 'G' } }
+        { tool: 'modes', label: 'Mode Alignment & 12 Boxes (pp. 36–38)', preset: { modeView: 'alignment', key: 'G' } },
+        { gymTab: 'modes_gym', label: 'Mode Morph & Ear Gym', preset: { modeDrill: 'morph', morphTonic: 'G', morphFromId: 'major', morphToId: 'lydian' } }
       ]
     },
     {
@@ -469,7 +473,8 @@
       ],
       quickTools: [
         { tool: 'modes', label: 'Modal Color-Shift Flash Cards (p. 38)', preset: { modeView: 'compare', key: 'A', compareBox: 1, compareSameTonic: false } },
-        { tool: 'modes', label: 'All 12 Mode Boxes (Ionian–Locrian)', preset: { modeView: 'boxes', modeId: 'major', key: 'A' } }
+        { tool: 'modes', label: 'All 12 Mode Boxes (Ionian–Locrian)', preset: { modeView: 'boxes', modeId: 'major', key: 'A' } },
+        { gymTab: 'modes_gym', label: 'Live Chord-Changes Tracker', preset: { modeDrill: 'jamtracker', jamProg: 'prog1', jamKey: 'A', jamBoxNum: 1 } }
       ]
     },
     {

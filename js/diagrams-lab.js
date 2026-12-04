@@ -817,14 +817,19 @@
   // =========================================================
   // 6. SCOTTY'S 12 MODE BOX CHARTS & FLASH CARDS (pp. 30, 36, 38-39)
   // =========================================================
-  function renderModeBoxSvg(chart, labelType = 'degrees', triadGlow = true) {
+  function renderModeBoxSvg(chart, labelType = 'degrees', triadGlow = true, opts = {}) {
     const leftHanded = AUG.app ? AUG.app.getState().leftHanded : false;
     const strOrder = leftHanded ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
     const strLabels = ['E', 'A', 'D', 'G', 'B', 'e'];
     const w = 198, h = 210;
     const padL = 34, padT = 26, strGap = 25, fretGap = 32;
+    const maxW = opts.maxWidth || '200px';
+    const activeDotKey = opts.activeDotKey || null;
+    const changedKeys = opts.changedKeys || null;
+    const ghostDots = opts.ghostDots || [];
+    const targetDotKeys = opts.targetDotKeys || null;
 
-    let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:200px;height:auto;display:block;margin:0 auto;" aria-label="${chart.mode.name} Box ${chart.boxNum}">`;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${maxW};height:auto;display:block;margin:0 auto;" aria-label="${chart.mode.name} Box ${chart.boxNum}">`;
     // Fretboard wood inset background
     svg += `<rect x="${padL - 8}" y="${padT}" width="${strGap * 5 + 16}" height="${fretGap * 5}" rx="6" fill="#181210" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>`;
 
@@ -861,9 +866,22 @@
       svg += `<text x="${x}" y="${padT - 9}" text-anchor="middle" fill="#7d879b" font-size="10" font-weight="700">${strLabels[sIdx]}</text>`;
       svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + fretGap * 5}" stroke="#94a3b8" stroke-width="${1 + (5 - sIdx) * 0.18}" opacity="0.65"/>`;
 
+      // Optional ghost outlines showing where notes moved FROM in parallel morph
+      ghostDots.filter(g => g.strIdx === sIdx).forEach(g => {
+        const gcy = padT + (g.row - 0.5) * fretGap;
+        svg += `<circle cx="${x}" cy="${gcy}" r="8" fill="rgba(148,163,184,0.08)" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="2.5 2"/>`;
+        if (g.label) {
+          svg += `<text x="${x}" y="${gcy + 3}" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-weight="700">${g.label}</text>`;
+        }
+      });
+
       const dots = chart.dotsByString[sIdx] || [];
       dots.forEach(d => {
+        const key = `${sIdx}-${d.row}`;
         const cy = padT + (d.row - 0.5) * fretGap;
+        const isActive = activeDotKey === key;
+        const isChanged = changedKeys && changedKeys.has(key);
+        const isTargetFound = targetDotKeys && targetDotKeys.has(key);
         const isTriadTone = [1, 3, 5].includes(d.meta.deg);
         const textDark = (d.meta.deg === 3 || d.meta.deg === 4);
         let txt = d.degLabel;
@@ -871,12 +889,26 @@
         else if (labelType === 'notes') txt = d.noteName;
         else if (labelType === 'color') txt = '';
 
-        const ring = (triadGlow && isTriadTone)
-          ? `stroke="#ffffff" stroke-width="2"`
-          : `stroke="rgba(12,14,19,0.85)" stroke-width="1.2"`;
+        const ring = isActive
+          ? `stroke="#fbbf24" stroke-width="3"`
+          : (isChanged
+            ? `stroke="#38bdf8" stroke-width="2.6"`
+            : (isTargetFound
+              ? `stroke="#34d399" stroke-width="2.8"`
+              : ((triadGlow && isTriadTone) ? `stroke="#ffffff" stroke-width="2"` : `stroke="rgba(12,14,19,0.85)" stroke-width="1.2"`)));
 
-        svg += `<g class="mode-dot-hit" data-play-midi="${d.midi}" style="cursor:pointer;">`;
-        svg += `<circle cx="${x}" cy="${cy}" r="${isTriadTone && triadGlow ? 10 : 8.5}" fill="${d.meta.color}" ${ring}/>`;
+        const r = isActive ? 11 : (isChanged || (triadGlow && isTriadTone) ? 10 : 8.5);
+        const dataAttrs = opts.selectable
+          ? `data-box-dot="${key}|${d.degLabel}|${d.noteName}|${d.finger}|${d.actualFret}|${d.midi}|${d.meta.deg}"`
+          : `data-play-midi="${d.midi}"`;
+
+        svg += `<g class="mode-dot-hit" ${dataAttrs} style="cursor:pointer;">`;
+        if (isActive) {
+          svg += `<circle cx="${x}" cy="${cy}" r="14.5" fill="none" stroke="#fbbf24" stroke-width="1.6" opacity="0.7"/>`;
+        } else if (isChanged) {
+          svg += `<circle cx="${x}" cy="${cy}" r="13.5" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 2"/>`;
+        }
+        svg += `<circle cx="${x}" cy="${cy}" r="${r}" fill="${d.meta.color}" ${ring}/>`;
         if (txt) {
           svg += `<text x="${x}" y="${cy + 3.4}" text-anchor="middle" fill="${textDark ? '#0b1320' : '#ffffff'}" font-size="${txt.length > 2 ? 7.5 : 9.2}" font-weight="800" font-family="Inter, sans-serif">${txt}</text>`;
         }
@@ -1168,6 +1200,7 @@
     getState: () => state,
     setState,
     renderChordSvg,
+    renderModeBoxSvg,
     chordShapeToMidis,
     renderTool
   };

@@ -939,6 +939,142 @@
   justify-content: center;
 }
 
+/* Training Tab: Scale & Mode Gym Studio */
+.sequence-pill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.live-beat-pacer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.pacer-main-pill small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.pacer-main-pill strong {
+  font-size: 14px;
+  color: var(--accent-bright);
+  font-family: var(--font-mono);
+}
+
+.horiz-string-strip {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(46px, 1fr));
+  gap: 4px;
+  overflow-x: auto;
+  padding: 10px;
+  border-radius: 10px;
+  background: #14100e;
+  border: 1px solid var(--border-subtle);
+}
+
+.horiz-fret-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 3px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid transparent;
+  min-height: 76px;
+  position: relative;
+}
+
+.horiz-fret-slot.active-step {
+  border-color: var(--accent);
+  background: rgba(245, 158, 11, 0.14);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+}
+
+.horiz-fret-num {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.horiz-note-btn {
+  border: none;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.step-gap-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+}
+
+.step-gap-tag.is-half {
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+}
+
+.horiz-empty-dot {
+  color: var(--text-muted);
+  opacity: 0.35;
+  margin-top: 12px;
+}
+
+.morph-delta-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  white-space: nowrap;
+}
+
+.jam-live-banner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.jam-live-banner.is-live {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.18);
+}
+
+.jam-live-banner span {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+}
+
+.jam-live-banner strong {
+  font-size: 13.5px;
+  color: var(--accent-bright);
+}
+
 @media (max-width: 960px) {
   .grid-2,
   .grid-4,

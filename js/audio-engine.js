@@ -120,6 +120,70 @@
     playMidi(baseMidi + semitones, now + (harmonic ? 0.02 : 0.48), 1.15, 0.26);
   }
 
+  // Sustained Tonic Pedal Drone for Modal Ear Training (Lesson 18)
+  let activeDrone = null;
+
+  function stopDrone() {
+    if (!activeDrone || !ctx) {
+      activeDrone = null;
+      return;
+    }
+    const { osc1, osc2, env } = activeDrone;
+    const now = ctx.currentTime;
+    try {
+      env.gain.cancelScheduledValues(now);
+      env.gain.setValueAtTime(Math.max(0.0001, env.gain.value), now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      osc1.stop(now + 0.18);
+      osc2.stop(now + 0.18);
+    } catch {}
+    activeDrone = null;
+  }
+
+  function playDroneNote(midi, duration = 6, gainAmt = 0.16) {
+    stopDrone();
+    const c = ensureContext();
+    const t = c.currentTime;
+    const freq = AUG.theory.midiToFreq(midi);
+    const osc1 = c.createOscillator();
+    const osc2 = c.createOscillator();
+    const filter = c.createBiquadFilter();
+    const env = c.createGain();
+
+    osc1.type = 'triangle';
+    osc2.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, t);
+    osc2.frequency.setValueAtTime(freq * 2, t);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(620, t);
+
+    const osc2Mix = c.createGain();
+    osc2Mix.gain.value = 0.35;
+
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(gainAmt, t + 0.12);
+    env.gain.setValueAtTime(gainAmt, t + Math.max(0.2, duration - 0.5));
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+
+    osc1.connect(filter);
+    osc2.connect(osc2Mix);
+    osc2Mix.connect(filter);
+    filter.connect(env);
+    env.connect(masterGain);
+
+    osc1.start(t);
+    osc2.start(t);
+    osc1.stop(t + duration + 0.05);
+    osc2.stop(t + duration + 0.05);
+
+    const handle = { osc1, osc2, env };
+    activeDrone = handle;
+    osc1.onended = () => {
+      if (activeDrone === handle) activeDrone = null;
+    };
+  }
+
   // Drum Synthesis (Kick, Snare, Hi-Hat, Click)
   function triggerKick(t, vel = 0.8) {
     const c = ensureContext();
@@ -351,6 +415,8 @@
     playChordMidis,
     playScaleMidis,
     playInterval,
+    playDroneNote,
+    stopDrone,
     setVolume,
     startTransport,
     stopTransport,
